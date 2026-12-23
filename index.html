@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Polytunnel">
+<meta name="theme-color" content="#f2f2f0">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Di's polytunnel</title>
+<style>
+/* ============================================================
+   THEME — change colours and fonts here
+   ============================================================ */
+:root {
+  --font-body: -apple-system, system-ui, "Segoe UI", Roboto, sans-serif;
+  --font-display: var(--font-body);   /* titles and bed numbers */
+
+  --bg: #f2f2f0;            /* page background (also set theme-color meta above) */
+  --surface: #ffffff;       /* sheets, cards, inputs */
+  --ink: #222222;           /* main text */
+  --muted: #6b6b6b;         /* secondary text */
+  --line: #2b2b2b;          /* bed outlines */
+  --zone-line: #c4c4c0;     /* lines between empty zones */
+  --zone-empty: #ffffff;    /* empty zone */
+  --label-area: #e2e2df;    /* compost, shed, raspberry etc. */
+  --label-ink: var(--muted); /* text on those areas */
+  --accent: #2b2b2b;        /* buttons, highlights */
+  --accent-ink: #ffffff;    /* text on accent */
+  --danger: #a23b2a;
+  --ok: #3f7a3a;
+  --warn: #b0761c;
+  --grid: #e8e8e5;          /* calendar month lines */
+  --today: #a23b2a;         /* calendar "today" line */
+  /* planting colours are in CROP_COLOURS in the script */
+
+  --radius: 6px;
+  --gap: 5px;
+}
+/* ============================================================ */
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); }
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); min-height: 100dvh; }
+button { font: inherit; color: inherit; }
+
+header { display: flex; align-items: center; gap: 10px; padding: 12px 14px 8px; max-width: 720px; margin: 0 auto; }
+header h1 { font-family: var(--font-display); white-space: nowrap; font-size: clamp(19px, 5.7vw, 30px); margin: 0; flex: 1; letter-spacing: .01em; }
+.pill { flex: none; border: 1px solid var(--zone-line); background: var(--surface); border-radius: 999px; padding: 5px 9px; font-size: 14px; color: var(--muted); cursor: pointer; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.pill .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.pill.ok .dot { background: var(--ok); }
+.pill.busy .dot { background: var(--warn); }
+.pill.err { color: var(--danger); } .pill.err .dot { background: var(--danger); }
+.icon-btn { border: 1px solid var(--zone-line); background: var(--surface); border-radius: 50%; width: 34px; height: 34px; display: grid; place-items: center; cursor: pointer; font-size: 20px; padding: 0; flex: none; }
+
+main { padding: 4px 12px calc(84px + env(safe-area-inset-bottom)); }
+.page { max-width: 560px; margin: 0 auto; }
+.page.wide { max-width: 980px; }
+.page[hidden], #page-map[hidden] { display: none; }
+.page-head { display: flex; align-items: center; gap: 10px; margin: 6px 0 4px; }
+.page-head h2 { font-family: var(--font-display); font-size: 22px; margin: 0; flex: 1; }
+.page-head .btn { padding: 9px 14px; font-size: 18px; }
+.tabbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--surface); border-top: 1px solid var(--zone-line); padding-bottom: env(safe-area-inset-bottom); }
+.tabbar button { border: 0; background: none; padding: 8px 4px 7px; display: flex; flex-direction: column; align-items: center; gap: 3px; font-size: 14px; color: var(--muted); cursor: pointer; }
+.tabbar button svg { width: 24px; height: 24px; }
+.tabbar button[aria-selected=true] { color: var(--ink); font-weight: 600; }
+.map {
+  /* metres: path edge, bed 1 1.2, path, bed 2 / bench 1.2 (bench on the right), tunnel wall and gap, bed 3 1.0 */
+  display: grid; grid-template-columns: 6px 1.2fr .42fr .36fr .84fr 8px 16px 1fr;
+  grid-template-rows: 6px repeat(6, minmax(0, 1fr)) 28px;
+  column-gap: 0; row-gap: 0; width: min(100%, 560px); height: clamp(500px, calc(100dvh - 200px), 860px); margin: 0 auto;
+  font-size: clamp(16px, 4.6vw, 23px);
+}
+.frame { border: 2px solid var(--zone-line); border-radius: 14px; background: var(--label-area); margin-right: 14px; }
+.caption { display: grid; place-items: center; font-size: 16px; font-weight: 600; color: var(--muted); text-align: center; }
+.zones.up6 { grid-template-rows: repeat(6, 1fr); }
+.zones.up5 { grid-template-rows: repeat(5, 1fr); }
+.zone { position: relative; border: 0; padding: 0; background: none; cursor: pointer; font: inherit; }
+.zone:active { background: var(--label-area); }
+.maphint { text-align: center; }
+.zone small { position: absolute; right: 6px; bottom: 3px; font-size: 16px; color: var(--muted); }
+.bed.cold { margin-top: 6px; }
+.bed.cold .lbl.nudge { padding-top: 36px; }
+.area { border: 2px solid var(--line); border-radius: var(--radius); min-width: 0; min-height: 0; position: relative; overflow: hidden; }
+.label { background: var(--label-area); display: grid; place-items: center; text-align: center; font-weight: 600; color: var(--label-ink); padding: 2px; font-size: .72em; text-transform: uppercase; letter-spacing: .04em; overflow-wrap: anywhere; }
+.label.rasp-strip { border-bottom: none; border-bottom-left-radius: 0; border-bottom-right-radius: 0; margin-bottom: calc(-1 * var(--gap) - 2px); z-index: 1; }
+.label.rasp-main { border-top-right-radius: 0; }
+.bed { background: var(--zone-empty); padding: 0; cursor: pointer; display: block; text-align: left; }
+.bed-no { position: absolute; top: 2px; left: 2px; font-family: var(--font-display); font-weight: 700; font-size: 1.15em; z-index: 2; color: var(--ink); background: var(--zone-empty); border-radius: 0 0 4px 0; padding: 0 4px 1px 2px; line-height: 1.2; border: 0; text-align: left; cursor: pointer; }
+.bed-no::after { content: ""; position: absolute; left: -2px; top: -2px; width: 44px; height: 40px; }
+.bed.cold .bed-no { width: min-content; font-size: 14px; }
+.zones { display: grid; width: 100%; height: 100%; }
+.zones.cols { grid-template-columns: repeat(4, 1fr); }
+.zones.cols2 { grid-template-columns: repeat(2, 1fr); }
+.zones.rows { grid-template-rows: repeat(4, 1fr); }
+.zones.quad { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+.zones.single { grid-template-columns: 1fr; }
+.zone { min-width: 0; min-height: 0; }
+.zone.bl { border-left: 1px dashed var(--zone-line); }
+.zone.bt { border-top: 1px dashed var(--zone-line); }
+
+.labels { position: absolute; inset: 0; pointer-events: none; }
+.lbl { position: absolute; display: flex; align-items: center; justify-content: center; text-align: center; padding: 1px 3px; line-height: 1.1; box-shadow: inset 0 0 0 .5px rgba(0,0,0,.25); overflow: hidden; overflow-wrap: normal; word-break: keep-all; -webkit-hyphens: none; hyphens: none; }
+.lbl.nudge { padding-top: 26px; }   /* clear the bed number */
+.lbl.nudge-x { padding-left: clamp(21px, 6vw, 32px); }
+.lbl span { max-width: 100%; }
+.lbl .nx { display: block; font-size: .78em; opacity: .85; margin-top: 1px; }   /* "→ next crop" under the current one */
+.lbl.plan { box-shadow: none; outline-width: 1.5px; outline-style: dashed; outline-offset: -3px; }
+.lbl.clip span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Calendar */
+.cal-bar { display: flex; align-items: center; gap: 8px; margin: 6px 0 8px; }
+.cal-bar h2 { font-family: var(--font-display); font-size: 22px; margin: 0; min-width: 52px; text-align: center; }
+.cal-bar .sp { flex: 1; }
+.cal-bar .btn { padding: 8px 12px; font-size: 17px; }
+.cal { --lw: 74px; --mw: 54px; overflow-x: auto; background: var(--surface); border: 1px solid var(--zone-line); border-radius: 10px; -webkit-overflow-scrolling: touch; }
+.cal-in { width: calc(var(--lw) + 12 * var(--mw)); position: relative; }
+.crow { display: flex; border-top: 1px solid var(--zone-line); }
+.crow.months { border-top: 0; height: 26px; }
+.clab { position: sticky; left: 0; z-index: 3; width: var(--lw); flex: none; background: var(--surface); border-right: 1px solid var(--zone-line);
+  font-size: 14px; display: flex; align-items: center; gap: 2px; padding: 0 6px; color: var(--muted); white-space: nowrap; }
+.crow.bedrow .clab { color: var(--ink); font-weight: 600; cursor: pointer; }
+.crow.bedrow.open { background: var(--bg); }
+.crow.bedrow.open .clab { background: var(--bg); }
+.crow.zrow .clab { padding-left: 18px; }
+.ctrk { position: relative; width: calc(12 * var(--mw)); flex: none; cursor: pointer;
+  background-image: repeating-linear-gradient(90deg, transparent 0 calc(var(--mw) - 1px), var(--grid) calc(var(--mw) - 1px) var(--mw)); }
+.crow.months .ctrk { display: flex; background: none; cursor: default; }
+.crow.months .ctrk span { width: var(--mw); text-align: center; font-size: 13px; line-height: 26px; color: var(--muted); }
+.crow.months .ctrk span.now { color: var(--today); font-weight: 600; }
+.raise { position: absolute; border-radius: 5px 0 0 5px; cursor: pointer; z-index: 0; }   /* sown, not yet in the bed */
+.blk { z-index: 1; }
+.crow.homerow .clab { color: var(--ink); font-weight: 600; }
+.card .acts { display: flex; gap: 8px; margin-top: 9px; }
+.btn.small { padding: 7px 13px; font-size: 17px; }
+.blk { position: absolute; border-radius: 5px; font-size: 13px; padding: 0 5px; display: flex; align-items: center; white-space: nowrap; overflow: hidden; cursor: pointer; }
+.blk.plan { border-width: 1.5px; border-style: dashed; }
+.blk.cl { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.blk.cr { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.blk.thin { padding: 0; border-radius: 2px; }
+.blk.thin.plan { border-width: 1px; }
+.todayline { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: var(--today); z-index: 2; pointer-events: none; opacity: .7; }
+.cal-key { display: flex; flex-wrap: wrap; gap: 12px; font-size: 14px; color: var(--muted); margin: 10px 2px 0; align-items: center; }
+.cal-key i { display: inline-block; width: 18px; height: 11px; border-radius: 3px; vertical-align: -1px; margin-right: 5px; }
+
+/* Sheet */
+.backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: flex; align-items: flex-end; justify-content: center; z-index: 10; }
+.backdrop.hidden { display: none; }
+.sheet { background: var(--bg); width: 100%; max-width: 560px; max-height: 92dvh; overflow-y: auto; border-radius: 16px 16px 0 0; padding: 16px 16px calc(20px + env(safe-area-inset-bottom)); -webkit-overflow-scrolling: touch; }
+@media (min-width: 700px) { .backdrop { align-items: center; } .sheet { border-radius: 16px; max-height: 86dvh; } }
+.sheet-head { display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+.sheet-head h2 { font-family: var(--font-display); margin: 0; font-size: 25px; flex: 1; }
+.sheet-head .sub { color: var(--muted); font-size: 17px; font-weight: 400; display: block; margin-top: 2px; font-family: var(--font-body); }
+h3 { font-size: 16px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 20px 0 8px; }
+.mini { display: grid; gap: 0; border: 2px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--zone-empty); font-size: 16px; }
+.mini.cols { grid-template-columns: repeat(4, 1fr); aspect-ratio: 2.4 / 1; }
+.mini.cols2 { grid-template-columns: repeat(2, 1fr); aspect-ratio: 2.4 / 1; }
+.mini.rows { grid-template-rows: repeat(4, 1fr); aspect-ratio: 1 / 1.25; max-width: 220px; margin: 0 auto; }
+.mini.up6, .mini.up5 { grid-auto-rows: 62px; max-width: 280px; margin: 0 auto; }
+.mini.up6 button + button, .mini.up5 button + button { border-top: 1px solid var(--zone-line); }
+.mini.quad { grid-template-columns: 1fr 1fr; aspect-ratio: 1.3 / 1; }
+.mini.single { aspect-ratio: 2.4 / 1; }
+.mini button { border: 0; background: transparent; cursor: pointer; padding: 4px; display: flex; flex-direction: column; justify-content: center; align-items: center; text-align: center; line-height: 1.15; min-width: 0; color: var(--ink); }
+.mini button.planted small { color: inherit; opacity: .75; }
+.mini button small { color: var(--muted); font-size: 13px; margin-bottom: 2px; }
+.mini button .nx { font-size: 13px; opacity: .8; margin-top: 2px; }
+.mini.cols button + button, .mini.cols2 button + button { border-left: 1px solid var(--zone-line); }
+.mini.rows button + button { border-top: 1px solid var(--zone-line); }
+.mini.quad button:nth-child(2n) { border-left: 1px solid var(--zone-line); }
+.mini.quad button:nth-child(n+3) { border-top: 1px solid var(--zone-line); }
+.multi { display: inline-block; white-space: nowrap; font-size: 14px; font-weight: 600; padding: 0 7px; border-radius: 10px; border: 1px solid currentColor; }
+.fitbox { margin-top: 10px; padding: 9px 12px; border: 1px solid var(--zone-line); border-radius: 10px; font-size: 17px; line-height: 1.45; }
+.fitbox:empty { display: none; }
+.hint { color: var(--muted); font-size: 16px; margin: 6px 0 0; }
+.card { background: var(--surface); border: 1px solid var(--zone-line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer; width: 100%; text-align: left; display: block; }
+.card.plan { border-style: dashed; border-width: 1.5px; }
+.card .t { font-weight: 600; font-size: 19px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.swatch-dot { width: 14px; height: 14px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+.chip.col span { display: flex; align-items: center; gap: 7px; padding: 7px 12px 7px 8px; }
+.chip.col i { width: 20px; height: 20px; border-radius: 50%; box-shadow: inset 0 0 0 1px rgba(0,0,0,.25); }
+.card .t em { font-style: normal; font-weight: 400; color: var(--muted); }
+.card .m { color: var(--muted); font-size: 16px; margin-top: 3px; }
+.card .n { font-size: 17px; margin-top: 5px; white-space: pre-wrap; }
+.card.past { opacity: .8; }
+.empty { color: var(--muted); font-size: 17px; }
+.btn { border: 0; border-radius: 10px; padding: 11px 16px; font-weight: 600; cursor: pointer; background: var(--accent); color: var(--accent-ink); font-size: 19px; }
+.btn.secondary { background: var(--surface); color: var(--ink); border: 1px solid var(--zone-line); }
+.btn.danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); }
+.btn.block { width: 100%; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.row > .btn { flex: 1; }
+
+label.f { display: block; font-size: 16px; color: var(--muted); margin: 14px 0 5px; font-weight: 600; }
+input[type=text], input[type=date], input[type=password], textarea {
+  width: 100%; font: inherit; font-size: 19px; color: var(--ink); background: var(--surface);
+  border: 1px solid var(--zone-line); border-radius: 10px; padding: 10px 12px; -webkit-appearance: none; appearance: none; min-height: 44px;
+}
+textarea { min-height: 80px; resize: vertical; }
+input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { position: relative; }
+.chip input { position: absolute; opacity: 0; pointer-events: none; }
+.chip span { display: block; border: 1px solid var(--zone-line); background: var(--surface); border-radius: 999px; padding: 8px 13px; font-size: 17px; cursor: pointer; }
+.chip input:checked + span { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.date-row { display: flex; gap: 8px; align-items: center; }
+.date-row input { flex: 1; }
+.date-row .btn { padding: 10px 12px; font-size: 17px; }
+.err-msg { color: var(--danger); font-size: 17px; margin-top: 10px; min-height: 1em; }
+.settings p { font-size: 17px; line-height: 1.45; }
+.settings ol { font-size: 17px; line-height: 1.5; padding-left: 20px; }
+.toast { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); background: var(--ink); color: var(--bg); padding: 9px 16px; border-radius: 999px; font-size: 17px; z-index: 20; opacity: 0; transition: opacity .2s; pointer-events: none; }
+.toast.show { opacity: .95; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Di's polytunnel</h1>
+  <button class="pill" id="syncPill" aria-label="Sync status"><span class="dot"></span><span id="syncText">Local only</span></button>
+  <button class="icon-btn" id="settingsBtn" aria-label="Settings">⚙︎</button>
+</header>
+<main>
+  <div id="page-map"><div class="map" id="map"></div><p class="hint maphint">Tap a zone to put something in it. Tap a bed number to see the whole bed.</p></div>
+  <section class="page wide" id="page-calendar" hidden></section>
+  <section class="page" id="page-sowings" hidden></section>
+  <section class="page" id="page-notes" hidden></section>
+</main>
+<nav class="tabbar" role="tablist">
+  <button role="tab" data-tab="map" aria-selected="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="8" height="5" rx="1"/><rect x="13" y="3" width="8" height="5" rx="1"/><rect x="3" y="10" width="18" height="4" rx="1"/><rect x="3" y="16" width="8" height="5" rx="1"/><rect x="13" y="16" width="8" height="5" rx="1"/></svg>Map</button>
+  <button role="tab" data-tab="calendar" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/><path d="M6 13h7M10 17h8" stroke-width="2.4"/></svg>Calendar</button>
+  <button role="tab" data-tab="sowings" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-9"/><path d="M12 12c0-4 3-6 7-6 0 4-3 6-7 6z"/><path d="M12 14c0-3-2.5-5-6-5 0 3 2.5 5 6 5z"/><path d="M6 21h12"/></svg>Sowings</button>
+  <button role="tab" data-tab="notes" aria-selected="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 12h7M9 16h7"/></svg>Notes</button>
+</nav>
+<div class="backdrop hidden" id="backdrop"><div class="sheet" id="sheet" role="dialog" aria-modal="true"></div></div>
+<div class="toast" id="toast"></div>
+<datalist id="cropList"></datalist>
+
+<script>
+"use strict";
+/* ---------- Layout (matches the sketch) ---------- */
+const ZONE_NAMES = {
+  cols: ["Zone 1", "Zone 2", "Zone 3", "Zone 4"],
+  cols2: ["Zone 1", "Zone 2"],
+  rows: ["Zone 1", "Zone 2", "Zone 3", "Zone 4"],
+  quad: ["Top left", "Top right", "Bottom left", "Bottom right"],
+  up6: ["Zone 1", "Zone 2", "Zone 3", "Zone 4", "Zone 5", "Zone 6"],
+  up5: ["Zone 1", "Zone 2", "Zone 3", "Zone 4", "Zone 5"],
+  single: ["Potting bench"],
+};
+/* short zone names for the calendar rows */
+const ZONE_SHORT = { cols: ["Z1", "Z2", "Z3", "Z4"], cols2: ["Z1", "Z2"], rows: ["Z1", "Z2", "Z3", "Z4"], quad: ["TL", "TR", "BL", "BR"], up6: ["Z1", "Z2", "Z3", "Z4", "Z5", "Z6"], up5: ["Z1", "Z2", "Z3", "Z4", "Z5"], single: ["All"] };
+/* beds drawn as a column, zone 1 at the bottom */
+const upN = layout => layout === "up6" ? 6 : layout === "up5" ? 5 : 0;
+/* Planting colours: [key, name, hex]. Keys are saved with each planting, so rename or recolour freely but keep the keys. */
+const CROP_COLOURS = [
+  ["leaf", "Leaf green", "#7fb069"],
+  ["dark", "Dark green", "#3f6b3a"],
+  ["pale", "Pale green", "#c8e3a8"],
+  ["bluegreen", "Blue-green", "#8fb3a8"],
+  ["yellow", "Yellow", "#f2d45c"],
+  ["orange", "Orange", "#f29e4c"],
+  ["red", "Red", "#d9534f"],
+  ["beet", "Beetroot", "#8e3b5e"],
+  ["purple", "Purple", "#6c4f9c"],
+  ["brown", "Brown", "#9c7a54"],
+  ["cream", "Cream", "#efe6cf"],
+];
+const COL = Object.fromEntries(CROP_COLOURS.map(([k, n, h]) => [k, { name: n, hex: h }]));
+const colOf = p => (COL[p.colour] || COL.leaf).hex;
+function inkOn(hex) { const n = parseInt(hex.slice(1), 16), r = n >> 16, g = n >> 8 & 255, b = n & 255;
+  const L = c => { c /= 255; return c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4; };
+  return .2126 * L(r) + .7152 * L(g) + .0722 * L(b) > .23 ? "#1c1c1c" : "#ffffff"; }
+/* cm: [width, length] of the whole bed. Zones are 1 m each, zone 1 at the bottom as in the sketch.
+   The potting bench keeps the internal id "cold" so the code stays in step with the allotment app. */
+const AREAS = [
+  { id: "tunnel", kind: "frame", c: "1/8", r: "1/9" },
+  { id: "b1", kind: "bed", no: "1", layout: "up6", size: "1.2 × 6 m", cm: [120, 600], c: "2/3", r: "2/8" },
+  { id: "b2", kind: "bed", no: "2", layout: "up5", size: "1.2 × 5 m", cm: [120, 500], c: "4/6", r: "2/7" },
+  { id: "cold", kind: "bed", no: "Potting bench", title: "Potting bench", layout: "single", size: "", c: "5/6", r: "7/8", cls: "cold" },
+  { id: "b3", kind: "bed", no: "3", layout: "up6", size: "1 × 6 m", cm: [100, 600], c: "8/9", r: "2/8" },
+  { id: "tl", kind: "text", name: "Inside polytunnel", c: "2/6", r: "8/9" },
+  { id: "ol", kind: "text", name: "Outside", c: "8/9", r: "8/9" },
+];
+const AREA = Object.fromEntries(AREAS.map(a => [a.id, a]));
+const areaTitle = a => a.title || "Bed " + a.no;
+/* beds in number order for the calendar, potting bench last */
+const BEDS = AREAS.filter(a => a.kind === "bed").sort((a, b) => (parseInt(a.no) || 99) - (parseInt(b.no) || 99));
+
+/* ---------- State ---------- */
+const LS_DATA = "polytunnel.data.v1", LS_CFG = "polytunnel.cfg.v1", LS_DIRTY = "polytunnel.dirty";
+let data = load(LS_DATA, { version: 1, plantings: [], sowings: [], notes: [] });
+const KINDS = ["plantings", "sowings", "notes"];
+let cfg = load(LS_CFG, { owner: "mrcrunchie", repo: "polytunnel-data", branch: "main", path: "data/polytunnel.json", token: "" });
+let dirty = localStorage.getItem(LS_DIRTY) === "1";
+let view = null; // {view:'bed'|'form'|'settings', ...}
+
+function load(k, d) { try { return Object.assign(d, JSON.parse(localStorage.getItem(k)) || {}); } catch { return d; } }
+function saveLocal() { localStorage.setItem(LS_DATA, JSON.stringify(data)); localStorage.setItem(LS_DIRTY, dirty ? "1" : "0"); }
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = iso => iso ? new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }) : "";
+const fmtShort = iso => iso ? new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
+const addMonths = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10); };
+const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
+/* How a crop gets into a bed: method "sown" = direct sown; "transplanted" = raised first, raisedAt "home" or "cold" */
+const raised = p => p.method === "transplanted";
+const raisedWhere = p => p.raisedAt === "cold" ? "potting bench" : p.raisedAt === "home" ? "house" : "";
+/* the home sowing or potting bench seedlings started for a plan */
+const sowSource = planId => liveOf("sowings").find(s => s.plan === planId) || live().find(c => c.area === "cold" && c.plan === planId);
+/* a raised plan has just been sown: record it in the house or on the potting bench, linked to the plan */
+function sowPlanNow(p) {
+  const t = today(), now = Date.now();
+  if (p.raisedAt === "cold") data.plantings.push({ id: uid(), area: "cold", zones: [0], crop: p.crop, variety: p.variety || "", method: "sown", planted: t, cleared: null, notes: "", colour: p.colour || "leaf", plan: p.id, updated: now });
+  else (data.sowings = data.sowings || []).push({ id: uid(), crop: p.crop, variety: p.variety || "", sown: t, notes: "", plan: p.id, updated: now });
+  Object.assign(p, { sown: t, sownDone: true, updated: now });
+  changed(); toast(p.raisedAt === "cold" ? "Added to the potting bench" : "Added to house sowings");
+}
+/* ---------- Spacings: how many fit, how many to sow. Numbers live in spacings.json ---------- */
+const LS_SP = "polytunnel.spacings";
+let SPACINGS = load(LS_SP, { spares: 0.25, crops: [] });
+const words = t => " " + String(t || "").toLowerCase().replace(/[^a-z0-9']+/g, " ").trim() + " ";
+// longest matching name wins, so "Chinese cabbage" beats "cabbage" and a variety like Autumn King can pick its own entry
+function spacingFor(crop, variety) {
+  const find = t => { let best = null, n = 0; for (const c of SPACINGS.crops) for (const a of c.aliases) if (a.length > n && t.includes(words(a))) { best = c; n = a.length; } return best; };
+  const v = find(words(variety)), c = find(words(crop));
+  if (c && v && c !== v && (words(c.name).includes(" carrots ") && v.kind === "row")) return v;
+  return c || v;
+}
+const BED_CM = a => a.cm;
+// plants (or clumps) in a whole bed: rows across the width, plants along the length with the end ones near the edge
+function bedFit(c, a) {
+  const [w, l] = BED_CM(a), s = c.spacing, e = s >= 75 ? s / 2 : Math.min(15, s / 2);
+  const rows = c.rows ? Math.max(1, Math.round(c.rows * w / 120)) : Math.max(1, Math.floor(w / (c.rowSpacing || s)));
+  return rows * (Math.floor((l - 2 * e) / s + 1e-9) + 1);
+}
+const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+function fitHtml(crop, variety, areaId, zones, direct) {
+  const a = AREA[areaId], c = spacingFor(crop, variety); if (!c || !a || a.id === "cold" || !zones.length) return "";
+  const nz = ZONE_NAMES[a.layout].length, part = zones.length / nz;
+  const est = c.source === "estimate" ? " · rough spacing" : "";
+  if (c.kind === "row") {
+    const [w, l] = BED_CM(a);
+    return `<b>${+(Math.floor(l / c.spacing) * w / 100 * part).toFixed(1)} m of row</b><br>Rows ${c.spacing} cm apart, sown direct${est}`;
+  }
+  const n = Math.floor(bedFit(c, a) * part + 1e-9), gap = c.rowSpacing ? `${c.spacing} × ${c.rowSpacing} cm` : `${c.spacing} cm`;
+  if (!n) return `<b>Too big for ${zones.length === 1 ? "one zone" : "this space"}</b><br>1 plant needs about ${plural(Math.ceil(nz / bedFit(c, a)), "zone")} (${gap} apart)${est}`;
+  const each = c.seeds || 1, thin = c.seeds ? `, thin to ${esc(c.keep)}` : "";
+  const per = `<span class="multi">${c.multi ? "● " : ""}${esc(each)} ${each === 1 ? "seed" : "seeds"} in each</span>`;
+  // sets and tubers go straight in; everything else raised first is counted in modules
+  if (c.sets) return `<b>${n} ${c.unit}</b><br>${gap} apart${est}`;
+  if (direct) return `<b>${plural(n, c.multi ? "clump" : "plant")} fit${n === 1 ? "s" : ""}</b> ${c.seeds ? per : ""}<br>${gap} apart, sown direct${thin}${est}`;
+  const m = Math.ceil(n * (1 + SPACINGS.spares) - 1e-9);
+  return `<b>Sow ${plural(m, "module")}</b> ${per}<br>Plant out ${n}, ${gap} apart${thin}${est}`;
+}
+const planFit = p => { const h = fitHtml(p.crop, p.variety, p.area, p.zones, !raised(p)); return h ? `<div class="m fit">${h}</div>` : ""; };
+fetch("spacings.json", { cache: "no-cache" }).then(r => r.ok ? r.json() : null).then(j => {
+  if (!j?.crops) return; SPACINGS = j; localStorage.setItem(LS_SP, JSON.stringify(j)); renderSowings();
+}).catch(() => {});
+const live = () => data.plantings.filter(p => !p.deleted);
+const liveOf = k => (data[k] || []).filter(x => !x.deleted);
+/* In the ground now: not a plan and not cleared */
+const active = areaId => live().filter(p => p.area === areaId && !p.planned && !p.cleared).sort((a, b) => (a.planted || "").localeCompare(b.planted || ""));
+const past = areaId => live().filter(p => p.area === areaId && !p.planned && p.cleared).sort((a, b) => b.cleared.localeCompare(a.cleared));
+/* Plans, soonest first */
+const plans = areaId => live().filter(p => p.area === areaId && p.planned).sort((a, b) => (a.planted || "").localeCompare(b.planted || ""));
+/* the next plan for one zone */
+const nextFor = (areaId, i) => plans(areaId).find(p => p.zones.includes(i));
+
+function zoneText(area, zones) {
+  const names = ZONE_NAMES[area.layout];
+  if (area.layout === "single") return "";
+  if (zones.length === names.length) return "Whole bed";
+  if (area.layout !== "quad") {
+    const s = [...zones].sort((a, b) => a - b);
+    const contiguous = s.every((z, i) => i === 0 || z === s[i - 1] + 1);
+    if (s.length > 1 && contiguous) return `Zones ${s[0] + 1}–${s[s.length - 1] + 1}`;
+    return (s.length > 1 ? "Zones " : "Zone ") + s.map(z => z + 1).join(", ");
+  }
+  return zones.map(z => names[z]).join(", ");
+}
+
+/* ---------- Map ---------- */
+// zone i as a rectangle in fractions of the bed (x0, x1, y0, y1)
+function zoneRect(layout, i) {
+  const u = upN(layout); if (u) return [0, 1, (u - 1 - i) / u, (u - i) / u];
+  if (layout === "cols") return [i / 4, (i + 1) / 4, 0, 1];
+  if (layout === "cols2") return [i / 2, (i + 1) / 2, 0, 1];
+  if (layout === "rows") return [0, 1, i / 4, (i + 1) / 4];
+  if (layout === "quad") return [(i % 2) / 2, (i % 2 + 1) / 2, Math.floor(i / 2) / 2, (Math.floor(i / 2) + 1) / 2];
+  return [0, 1, 0, 1];
+}
+// split a planting's zones into neighbouring groups, each drawn as one label
+function zoneGroups(layout, zones) {
+  const z = [...new Set(zones)].sort((a, b) => a - b);
+  if (layout === "quad") {
+    const left = new Set(z), out = [];
+    if (left.size === 4) return [[0, 1, 2, 3]];
+    for (const pair of [[0, 1], [2, 3], [0, 2], [1, 3]]) if (pair.every(i => left.has(i))) { out.push(pair); pair.forEach(i => left.delete(i)); }
+    return out.concat([...left].map(i => [i]));
+  }
+  const out = [];
+  for (const i of z) { const last = out[out.length - 1]; if (last && i === last[last.length - 1] + 1) last.push(i); else out.push([i]); }
+  return out;
+}
+function bedInner(a) {
+  const act = active(a.id), n = ZONE_NAMES[a.layout].length;
+  const nexts = Array.from({ length: n }, (_, i) => nextFor(a.id, i));
+  // zones with nothing growing but something planned: shown as a dashed "→ crop" label
+  const emptyNext = Array.from({ length: n }, (_, i) => !act.some(p => p.zones.includes(i)) && nexts[i] ? nexts[i] : null);
+  const key = i => act.filter(p => p.zones.includes(i)).map(p => p.id).join(",") || (emptyNext[i] ? "plan:" + emptyNext[i].id : "");
+  const keys = Array.from({ length: n }, (_, i) => key(i));
+  const same = (i, j) => keys[i] && keys[i] === keys[j];
+  const cells = keys.map((k, i) => {
+    let bl = false, bt = false;
+    if (a.layout === "cols" || a.layout === "cols2") bl = i > 0 && !same(i - 1, i);
+    if (a.layout === "rows") bt = i > 0 && !same(i - 1, i);
+    if (a.layout === "quad") { bl = i % 2 === 1 && !same(i - 1, i); bt = i >= 2 && !same(i - 2, i); }
+    if (upN(a.layout)) bt = i < n - 1 && !same(i, i + 1);
+    const z = upN(a.layout), nm = `${areaTitle(a)}${z ? ", zone " + (i + 1) : ""}`;
+    return `<button data-z="${i}" aria-label="${esc(nm)}" class="zone${bl ? " bl" : ""}${bt ? " bt" : ""}">${upN(a.layout) ? `<small>${i + 1}</small>` : ""}</button>`;
+  });
+  if (upN(a.layout)) cells.reverse();
+  // one label per neighbouring group, stacked in lanes where crops share a zone
+  const hit = (u, v) => u.x0 < v.x1 && v.x0 < u.x1 && u.y0 < v.y1 && v.y0 < u.y1;
+  const mk = (p, g) => { const rs = g.map(i => zoneRect(a.layout, i));
+    return { p, g, x0: Math.min(...rs.map(r => r[0])), x1: Math.max(...rs.map(r => r[1])), y0: Math.min(...rs.map(r => r[2])), y1: Math.max(...rs.map(r => r[3])) }; };
+  let runs = [];
+  act.forEach(p => zoneGroups(a.layout, p.zones.filter(i => i < n)).forEach(g => runs.push(mk(p, g))));
+  // where a spanning label partly overlaps a different crop, give the shared zones their own labels
+  for (let pass = 0; pass < 4; pass++) {
+    let split = false;
+    runs = runs.flatMap(r => {
+      if (r.g.length < 2) return [r];
+      const clash = new Set();
+      runs.forEach(o => { if (o !== r && hit(o, r) && !(o.x0 === r.x0 && o.x1 === r.x1 && o.y0 === r.y0 && o.y1 === r.y1)) o.g.forEach(i => r.g.includes(i) && clash.add(i)); });
+      if (!clash.size) return [r];
+      split = true;
+      const rest = r.g.filter(i => !clash.has(i));
+      return [...clash].map(i => mk(r.p, [i])).concat(zoneGroups(a.layout, rest).map(g => mk(r.p, g)));
+    });
+    if (!split) break;
+  }
+  runs.sort((u, v) => (v.x1 - v.x0) * (v.y1 - v.y0) - (u.x1 - u.x0) * (u.y1 - u.y0) || (u.p.planted || "").localeCompare(v.p.planted || ""));
+  runs.forEach((r, i) => { let lane = 0; while (runs.slice(0, i).some(o => o.lane === lane && hit(o, r))) lane++; r.lane = lane; });
+  const K = Math.max(1, ...runs.map(r => r.lane + 1));
+  // plan labels for empty zones (never overlap growing crops, so they take the full zone)
+  const planRuns = [];
+  [...new Set(emptyNext.filter(Boolean))].forEach(p => {
+    const zs = emptyNext.map((x, i) => x === p ? i : -1).filter(i => i >= 0);
+    zoneGroups(a.layout, zs).forEach(g => planRuns.push(Object.assign(mk(p, g), { plan: true })));
+  });
+  const labels = runs.concat(planRuns).map(r => {
+    const alone = r.plan || !runs.some(o => o !== r && hit(o, r));
+    const h = r.y1 - r.y0, top = alone ? r.y0 : r.y0 + h * r.lane / K, ht = alone ? h : h / K;
+    const nudge = top === 0 ? (a.layout === "rows" ? " nudge-x" : " nudge") : "";
+    const c = colOf(r.p);
+    if (r.plan) return `<div class="lbl plan${nudge}" style="left:${r.x0 * 100}%;width:${(r.x1 - r.x0) * 100}%;top:${top * 100}%;height:${ht * 100}%;background:${c}38;outline-color:${c};color:var(--ink)"><span>→ ${esc(r.p.crop)}</span></div>`;
+    // "→ next" under a growing crop when every zone it covers has the same next plan
+    const nx = r.g.map(i => nexts[i]);
+    const next = nx[0] && nx.every(x => x === nx[0]) ? nx[0] : null;
+    return `<div class="lbl${nudge}" style="left:${r.x0 * 100}%;width:${(r.x1 - r.x0) * 100}%;top:${top * 100}%;height:${ht * 100}%;background:${c};color:${inkOn(c)}"><span>${esc(r.p.crop)}${next ? `<span class="nx">→ ${esc(next.crop)}</span>` : ""}</span></div>`;
+  }).join("");
+  return `<div class="zones ${a.layout}">${cells.join("")}</div><div class="labels">${labels}</div>`;
+}
+function renderMap() {
+  const html = AREAS.map(a => {
+    const pos = `grid-column:${a.c};grid-row:${a.r}`;
+    if (a.kind === "frame") return `<div class="frame" style="${pos}"></div>`;
+    if (a.kind === "text") return `<div class="caption" style="${pos}">${esc(a.name)}</div>`;
+    if (a.kind === "label") return `<div class="area label ${a.cls || ""}" style="${pos}">${esc(a.name).replace("-", "-<wbr>")}</div>`;
+    return `<div class="area bed ${a.cls || ""}" style="${pos}" data-area="${a.id}">${bedInner(a)}<button class="bed-no" data-whole aria-label="${esc(areaTitle(a))}, everything in it">${esc(a.no)}</button></div>`;
+  }).join("");
+  document.getElementById("map").innerHTML = html;
+  fitText();
+  const crops = [...new Set([...live(), ...liveOf("sowings")].map(p => p.crop.trim()).filter(Boolean))].sort();
+  document.getElementById("cropList").innerHTML = crops.map(c => `<option value="${esc(c)}">`).join("");
+}
+/* shrink long crop names so they fit narrow zones */
+function fitText() {
+  document.querySelectorAll(".lbl").forEach(z => {
+    z.style.fontSize = ""; z.classList.remove("clip"); z.style.alignItems = "flex-start"; // measure with overflow going downwards
+    for (let f = 1; f > 0.5 && (z.scrollWidth > z.clientWidth + 1 || z.scrollHeight > z.clientHeight + 1); f -= 0.06) z.style.fontSize = f.toFixed(2) + "em";
+    if (z.scrollWidth > z.clientWidth + 1) { z.classList.add("clip"); z.style.fontSize = "0.8em"; } // one word too long to fit: keep it readable and end it with …
+    if (z.scrollHeight <= z.clientHeight + 1) z.style.alignItems = ""; // still too long: keep the start of the name visible
+  });
+}
+let fitT; window.addEventListener("resize", () => { clearTimeout(fitT); fitT = setTimeout(() => { fitText(); sizeCal(); }, 100); });
+document.getElementById("map").addEventListener("click", e => {
+  const b = e.target.closest("[data-area]"); if (!b) return;
+  const area = b.dataset.area, z = e.target.closest("[data-z]");
+  if (!z || e.target.closest("[data-whole]")) return openView({ view: "bed", area });
+  // empty zone: straight to the form. Something in it or planned: show that zone, so it can be edited or followed on
+  const i = +z.dataset.z, busy = [...active(area), ...plans(area)].some(p => p.zones.includes(i));
+  if (!busy) openView({ view: "form", area, zone: i, from: "map" });
+  else openView(AREA[area].layout === "single" ? { view: "bed", area } : { view: "bed", area, only: i });
+});
+
+/* ---------- Calendar ---------- */
+const MONTHS = ["J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"];
+let calYear = new Date().getFullYear();
+let calOpen = new Set(JSON.parse(localStorage.getItem("polytunnel.calOpen") || "[]"));
+const saveCalOpen = () => localStorage.setItem("polytunnel.calOpen", JSON.stringify([...calOpen]));
+// a date as a position in months (0 = 1 Jan, 12 = end of Dec) within year y
+function mpos(iso, y) {
+  const [yy, mm, dd] = iso.split("-").map(Number);
+  if (yy < y) return 0; if (yy > y) return 12;
+  return (mm - 1) + (dd - 1) / new Date(yy, mm, 0).getDate();
+}
+// where a planting sits in the year: start/end in months, plus whether it runs past either edge
+// s–e is time in the bed (solid); rs–re is time raising it in the house or on the potting bench beforehand (light)
+function spanOf(p, y) {
+  const start = p.planted; if (!start) return null;
+  const t = today(), Y0 = `${y}-01-01`, Y1 = `${y}-12-31`;
+  const ongoing = !p.planned && !p.cleared && !p.expected;
+  let end = p.cleared || p.expected || (p.planned ? addMonths(start, 1) : (t > start ? t : start));
+  if (end < start) end = start;
+  const sown = raised(p) && p.sown && p.sown < start ? p.sown : null;
+  if (end < Y0 || (sown || start) > Y1) return null;
+  const occ = !(start > Y1);
+  let s = mpos(start, y), e = end > Y1 ? 12 : mpos(end, y);
+  if (occ && e - s < 0.25) e = Math.min(12, s + 0.25);
+  const rs = sown ? mpos(sown, y) : 0, re = sown ? mpos(start, y) : 0;
+  return { occ, s, e, rs, re, cl: start < Y0, cr: end > Y1, ongoing };
+}
+function raiseHtml(p, sp, top, h) {
+  if (!(sp.re > sp.rs)) return "";
+  const c = colOf(p), rh = Math.min(10, h);
+  return `<div class="raise" data-blk="${p.id}" title="${esc(p.crop)} — sown ${esc(fmtShort(p.sown))}, ${p.planned ? "transplant ~" : "transplanted "}${esc(fmtShort(p.planted))}" style="left:calc(${sp.rs} * var(--mw) + 1px);width:calc(${sp.re - sp.rs} * var(--mw));top:${top + (h - rh) / 2}px;height:${rh}px;background:${c}${p.planned ? "30" : "80"};${p.planned ? `border:1px dashed ${c};border-right:0;` : ""}"></div>`;
+}
+function blockHtml(p, sp, top, h, thin) {
+  const c = colOf(p), cls = ["blk", p.planned ? "plan" : "", sp.cl ? "cl" : "", sp.cr ? "cr" : "", thin ? "thin" : ""].filter(Boolean).join(" ");
+  // growing with no expected clear date: fade out at today
+  const bg = p.planned ? `background:${c}38;border-color:${c};color:var(--ink)`
+    : sp.ongoing ? `background:linear-gradient(90deg,${c} 60%,${c}55);color:${inkOn(c)}` : `background:${c};color:${inkOn(c)}`;
+  const title = `${p.crop}${p.variety ? " · " + p.variety : ""} — ${p.planned ? "planned " : ""}${fmtShort(p.planted)} to ${p.cleared ? fmtShort(p.cleared) : p.expected ? "~" + fmtShort(p.expected) : "now"}`;
+  return `<div class="${cls}" data-blk="${p.id}" title="${esc(title)}" style="left:calc(${sp.s} * var(--mw) + 1px);width:calc(${sp.e - sp.s} * var(--mw) - 2px);top:${top}px;height:${h}px;${bg}">${thin ? "" : esc(p.crop)}</div>`;
+}
+// Potting bench row: what's in it, plus everything still to be sown there (bed plans raised on the potting bench, and planned sowings)
+function coldRow(here, y, label) {
+  const Y0 = `${y}-01-01`, Y1 = `${y}-12-31`;
+  const due = (id, attr, crop, sown, out, c) => {
+    if (sown > Y1 || out < Y0) return null;
+    let s = mpos(sown, y), e = out > Y1 ? 12 : mpos(out, y);
+    if (e - s < 0.25) { e = Math.min(12, s + 0.25); s = Math.min(s, e - 0.25); }
+    return { s, e, html: (top, h) => `<div class="blk plan" ${attr}="${id}" title="${esc(crop)} — sow ~${esc(fmtShort(sown))}, out ~${esc(fmtShort(out))}" style="left:calc(${s} * var(--mw) + 1px);width:calc(${e - s} * var(--mw) - 2px);top:${top}px;height:${h}px;background:${c}25;border-color:${c};color:var(--ink)">${esc(crop)}</div>` };
+  };
+  const items = [
+    ...here.filter(x => x.sp.occ).map(x => ({ s: x.sp.s, e: x.sp.e, html: (top, h) => blockHtml(x.p, x.sp, top, h) })),
+    ...live().filter(p => p.planned && raised(p) && p.raisedAt === "cold" && !p.sownDone && p.sown && p.planted).map(p => due(p.id, "data-blk", p.crop, p.sown, p.planted, colOf(p))),
+    ...liveOf("sowings").filter(s => s.planned && s.where === "cold" && s.sown).map(s => due(s.id, "data-sowblk", s.crop, s.sown, s.out && s.out > s.sown ? s.out : addDays(s.sown, 42), COL.leaf.hex))
+  ].filter(Boolean).sort((u, v) => u.s - v.s);
+  const ends = [];
+  items.forEach(x => { let l = ends.findIndex(e => e <= x.s + 0.001); if (l < 0) { l = ends.length; ends.push(0); } ends[l] = x.e; x.lane = l; });
+  const n = Math.max(1, ends.length), h = 26;
+  return `<div class="crow bedrow" data-bed="cold" style="height:${8 + n * (h + 2) - 2}px"><div class="clab">${esc(label)}</div><div class="ctrk" data-area="cold" data-zone="0">${items.map(x => x.html(4 + x.lane * (h + 2), h)).join("")}</div></div>`;
+}
+function renderCalendar() {
+  const page = document.getElementById("page-calendar");
+  const oldScroll = page.querySelector(".cal")?.scrollLeft;
+  const y = calYear, t = today(), thisYear = +t.slice(0, 4) === y;
+  const items = live().filter(p => p.planted);
+  const months = `<div class="crow months"><div class="clab"></div><div class="ctrk">${MONTHS.map((m, i) => `<span class="${thisYear && +t.slice(5, 7) === i + 1 ? "now" : ""}">${m}</span>`).join("")}</div></div>`;
+  // Home row: what's being raised on the windowsill, from sowing to going out
+  const homeItems = liveOf("sowings").filter(s => s.sown && !(s.planned && s.where === "cold")).map(s => {
+    const outs = live().filter(p => p.fromSowing === s.id).map(p => p.planted).sort();
+    const linked = live().find(p => p.id === s.plan) || live().find(p => p.fromSowing === s.id);
+    const end = s.planned ? (s.out && s.out > s.sown ? s.out : addDays(s.sown, 42))
+      : outs[outs.length - 1] || (s.done ? addDays(s.sown, 14) : (t > s.sown ? t : s.sown));
+    if (end < `${y}-01-01` || s.sown > `${y}-12-31`) return null;
+    let a = mpos(s.sown, y), b = end > `${y}-12-31` ? 12 : mpos(end, y); if (b - a < 0.25) b = Math.min(12, a + 0.25);
+    return { s, a, b, open: !s.planned && !s.done && !outs.length, c: linked ? colOf(linked) : COL.leaf.hex };
+  }).filter(Boolean).concat(
+    // bed plans still to be sown and raised in the house
+    live().filter(p => p.planned && raised(p) && p.raisedAt !== "cold" && !p.sownDone && p.sown && p.sown <= `${y}-12-31` && p.planted >= `${y}-01-01`).map(p => {
+      const a = mpos(p.sown, y), b = p.planted > `${y}-12-31` ? 12 : mpos(p.planted, y);
+      return { s: { id: p.id, crop: p.crop, sown: p.sown, planned: true }, a, b: Math.max(b, a + 0.25), c: colOf(p), bedPlan: p };
+    })).sort((u, v) => u.a - v.a);
+  const hEnds = [];
+  homeItems.forEach(x => { let l = hEnds.findIndex(e => e <= x.a + 0.001); if (l < 0) { l = hEnds.length; hEnds.push(0); } hEnds[l] = x.b; x.lane = l; });
+  const hl = Math.max(1, hEnds.length), hh = 26;
+  let rows = `<div class="crow homerow" style="height:${8 + hl * (hh + 2) - 2}px"><div class="clab">House</div><div class="ctrk" data-home="1">${homeItems.map(x =>
+    `<div class="blk${x.s.planned ? " plan" : ""}" ${x.bedPlan ? `data-blk="${x.bedPlan.id}"` : `data-sowblk="${x.s.id}"`} title="${esc(x.s.crop)} — ${x.s.planned ? "sow ~" : "sown "}${esc(fmtShort(x.s.sown))}" style="left:calc(${x.a} * var(--mw) + 1px);width:calc(${x.b - x.a} * var(--mw) - 2px);top:${4 + x.lane * (hh + 2)}px;height:${hh}px;${x.s.planned
+      ? `background:${x.c}25;border-color:${x.c}` : `background:${x.open ? `linear-gradient(90deg,${x.c}80 60%,${x.c}30)` : x.c + "80"}`};color:var(--ink)">${esc(x.s.crop)}</div>`).join("")}</div></div>`;
+  for (const a of BEDS) {
+    const n = ZONE_NAMES[a.layout].length, open = calOpen.has(a.id);
+    const here = items.filter(p => p.area === a.id).map(p => ({ p, sp: spanOf(p, y) })).filter(x => x.sp);
+    const label = a.layout === "single" ? "Bench" : "Bed " + a.no;
+    if (a.id === "cold") { rows += coldRow(here, y, label); continue; }
+    if (!open) {
+      // collapsed: one thin lane per zone
+      const lh = Math.max(26, n * 6) / n;
+      const bars = [];
+      for (let i = 0; i < n; i++) here.filter(x => x.sp.occ && x.p.zones.includes(i)).forEach(x => bars.push(blockHtml(x.p, x.sp, 4 + i * lh, lh - 1, true)));
+      rows += `<div class="crow bedrow" data-bed="${a.id}" style="height:${8 + lh * n}px"><div class="clab">${n > 1 ? "▸ " : ""}${esc(label)}</div><div class="ctrk" data-area="${a.id}"${n === 1 ? ' data-zone="0"' : ""}>${bars.join("")}</div></div>`;
+      continue;
+    }
+    rows += `<div class="crow bedrow open" data-bed="${a.id}" style="height:32px"><div class="clab">▾ ${esc(label)}</div><div class="ctrk" style="cursor:default"></div></div>`;
+    for (let i = 0; i < n; i++) {
+      // stack anything that overlaps in time into extra lanes
+      // lanes follow time in the bed; the light raising bar sits behind and can overlap the crop before it
+      const zi = here.filter(x => x.p.zones.includes(i)).sort((u, v) => u.sp.s - v.sp.s);
+      const ends = [];
+      zi.forEach(x => { if (!x.sp.occ) { x.lane = 0; return; } let l = ends.findIndex(e => e <= x.sp.s + 0.001); if (l < 0) { l = ends.length; ends.push(0); } ends[l] = x.sp.e; x.lane = l; });
+      const lanes = Math.max(1, ends.length), lh = 26;
+      rows += `<div class="crow zrow" style="height:${8 + lanes * (lh + 2) - 2}px"><div class="clab">${ZONE_SHORT[a.layout][i]}</div><div class="ctrk" data-area="${a.id}" data-zone="${i}">${zi.map(x =>
+        raiseHtml(x.p, x.sp, 4 + x.lane * (lh + 2), lh) + (x.sp.occ ? blockHtml(x.p, x.sp, 4 + x.lane * (lh + 2), lh) : "")).join("")}</div></div>`;
+    }
+  }
+  const allOpen = BEDS.filter(a => ZONE_NAMES[a.layout].length > 1).every(a => calOpen.has(a.id));
+  page.innerHTML = `<div class="cal-bar"><button class="icon-btn" data-cal="prev" aria-label="Previous year">‹</button><h2>${y}</h2><button class="icon-btn" data-cal="next" aria-label="Next year">›</button>
+      <span class="sp"></span>${thisYear ? "" : `<button class="btn secondary" data-cal="now">Today</button>`}<button class="btn secondary" data-cal="all">${allOpen ? "Collapse" : "Expand"} all</button></div>
+    <div class="cal"><div class="cal-in">${months}${rows}${thisYear ? `<div class="todayline" style="left:calc(var(--lw) + ${mpos(t, y)} * var(--mw))"></div>` : ""}</div></div>
+    <div class="cal-key"><span><i style="background:#7fb069"></i>In the ground</span><span><i style="background:#7fb06938;border:1.5px dashed #7fb069"></i>Planned</span>
+      <span><i style="background:#7fb06980;height:7px;vertical-align:1px"></i>Sown, not out yet</span>
+      <span><i style="background:linear-gradient(90deg,#7fb069 60%,#7fb06955)"></i>No clear date yet</span></div>
+    <p class="hint">Tap a bed to open its zones. Tap a gap to plan something there, or a block to edit it. House shows what's being raised indoors, Bench what's on or due on the potting bench.</p>`;
+  sizeCal();
+  const cal = page.querySelector(".cal");
+  if (oldScroll != null) cal.scrollLeft = oldScroll;
+  else if (thisYear) cal.scrollLeft = Math.max(0, (+t.slice(5, 7) - 2) * monthW());
+}
+const monthW = () => parseFloat(getComputedStyle(document.querySelector("#page-calendar .cal")).getPropertyValue("--mw")) || 54;
+// stretch the months to fill the screen on an iPad; scroll sideways on a phone
+function sizeCal() {
+  const cal = document.querySelector("#page-calendar .cal"); if (!cal || !cal.clientWidth) return;
+  cal.style.setProperty("--mw", Math.max(54, Math.floor((cal.clientWidth - 74) / 12)) + "px");
+}
+document.getElementById("page-calendar").addEventListener("click", e => {
+  const c = e.target.closest("[data-cal]");
+  if (c) {
+    const k = c.dataset.cal;
+    if (k === "prev") calYear--; else if (k === "next") calYear++; else if (k === "now") calYear = new Date().getFullYear();
+    else if (k === "all") { const multi = BEDS.filter(a => ZONE_NAMES[a.layout].length > 1); const all = multi.every(a => calOpen.has(a.id));
+      calOpen = all ? new Set() : new Set(multi.map(a => a.id)); saveCalOpen(); }
+    if (k !== "all") { const p = document.querySelector("#page-calendar .cal"); if (p) p.scrollLeft = 0; renderCalendarFresh(); } else renderCalendar();
+    return;
+  }
+  const sb = e.target.closest("[data-sowblk]");
+  if (sb) return openView({ view: "sowform", id: sb.dataset.sowblk });
+  const blk = e.target.closest("[data-blk]");
+  if (blk && !blk.classList.contains("thin")) { const p = data.plantings.find(x => x.id === blk.dataset.blk); return openView({ view: "form", area: p.area, id: p.id, from: "cal" }); }
+  const bedRow = e.target.closest(".crow.bedrow");
+  if (bedRow && (e.target.closest(".clab") || !e.target.closest("[data-zone]"))) {
+    const id = bedRow.dataset.bed;
+    if (ZONE_NAMES[AREA[id].layout].length > 1) { calOpen.has(id) ? calOpen.delete(id) : calOpen.add(id); saveCalOpen(); renderCalendar(); return; }
+  }
+  const home = e.target.closest(".ctrk[data-home]");
+  if (home) {
+    // tapped a gap in the Home row: plan a sowing from the start of that month
+    const m = Math.min(11, Math.max(0, Math.floor((e.clientX - home.getBoundingClientRect().left) / monthW())));
+    const start = `${calYear}-${String(m + 1).padStart(2, "0")}-01`;
+    return openView({ view: "sowform", plan: true, start: start < today() ? today() : start });
+  }
+  const trk = e.target.closest(".ctrk[data-zone]");
+  if (trk) {
+    // tapped a gap: plan something in that zone from the start of that month
+    const m = Math.min(11, Math.max(0, Math.floor((e.clientX - trk.getBoundingClientRect().left) / monthW())));
+    const start = `${calYear}-${String(m + 1).padStart(2, "0")}-01`;
+    openView({ view: "form", area: trk.dataset.area, zone: +trk.dataset.zone, plan: true, start: start < today() ? today() : start, from: "cal" });
+  }
+});
+function renderCalendarFresh() { const p = document.getElementById("page-calendar"); p.innerHTML = ""; renderCalendar(); }
+
+/* ---------- Tabs, sowings and notes pages ---------- */
+const TABS = ["map", "calendar", "sowings", "notes"];
+let tab = localStorage.getItem("polytunnel.tab") || "map";
+if (!TABS.includes(tab)) tab = "map";
+function showTab(t) {
+  tab = t; localStorage.setItem("polytunnel.tab", t);
+  document.querySelectorAll(".tabbar button").forEach(b => b.setAttribute("aria-selected", b.dataset.tab === t));
+  document.getElementById("page-map").hidden = t !== "map";
+  TABS.slice(1).forEach(k => document.getElementById("page-" + k).hidden = t !== k);
+  if (t === "map") fitText();
+  if (t === "calendar") renderCalendarFresh();
+  window.scrollTo(0, 0);
+}
+document.querySelector(".tabbar").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab); });
+const ago = iso => { const d = Math.round((new Date(today()) - new Date(iso)) / 864e5); return d === 0 ? "today" : d === 1 ? "yesterday" : d > 1 && d <= 60 ? d + " days ago" : ""; };
+const monthOf = iso => new Date(iso + "T12:00:00").toLocaleDateString("en-GB", { month: "long", year: "numeric" });
+function grouped(items, dateKey, card) {
+  let last = "", out = "";
+  for (const x of items) { const m = monthOf(x[dateKey]); if (m !== last) { out += `<h3>${esc(m)}</h3>`; last = m; } out += card(x); }
+  return out;
+}
+/* Sowings: what's to sow soon, what's raising in the house and on the potting bench, and what's gone out */
+const bedZones = p => { const a = AREA[p.area]; return areaTitle(a) + (a.layout !== "single" ? " · " + zoneText(a, p.zones) : ""); };
+function renderSowings() {
+  const t = today(), all = liveOf("sowings");
+  const raising = all.filter(s => !s.done && !s.planned).sort((a, b) => b.sown.localeCompare(a.sown));
+  const done = all.filter(s => s.done && !s.planned).sort((a, b) => b.sown.localeCompare(a.sown));
+  const cold = active("cold");
+  // everything still to sow: planned sowings, plus bed plans that need raising first
+  const toSow = [...all.filter(s => s.planned).map(s => ({ s, d: s.sown })),
+    ...live().filter(p => p.planned && raised(p) && !p.sownDone && p.sown).map(p => ({ p, d: p.sown }))].sort((a, b) => a.d.localeCompare(b.d));
+  const planOf = x => x.plan && live().find(p => p.id === x.plan && p.planned);
+  const name = x => `<div class="t"><span>${esc(x.crop)}${x.variety ? ` <em>· ${esc(x.variety)}</em>` : ""}</span></div>`;
+  const forPlan = x => { const p = planOf(x); return p ? `<div class="m">For ${esc(bedZones(p))} · out ~${esc(fmtShort(p.planted))}</div>${planFit(p)}` : ""; };
+  const sowCard = x => `<div class="card" data-sow="${x.id}">${name(x)}<div class="m">Sown ${esc(fmt(x.sown))}${ago(x.sown) ? " · " + esc(ago(x.sown)) : ""}</div>${forPlan(x)}
+      ${x.notes ? `<div class="n">${esc(x.notes)}</div>` : ""}<div class="acts"><button class="btn small" data-tp="sow:${x.id}">Transplant</button></div></div>`;
+  const coldCard = x => `<div class="card" data-cold="${x.id}">${name(x)}<div class="m">Sown ${esc(fmt(x.planted))}${ago(x.planted) ? " · " + esc(ago(x.planted)) : ""}</div>${forPlan(x)}
+      ${x.notes ? `<div class="n">${esc(x.notes)}</div>` : ""}<div class="acts"><button class="btn small" data-tp="cold:${x.id}">Transplant</button></div></div>`;
+  const dueCard = ({ s, p }) => p
+    ? `<div class="card plan" data-plan="${p.id}">${name(p)}<div class="m">${p.sown < t ? "Was due" : "Sow"} ${esc(fmtShort(p.sown))} ${p.raisedAt === "cold" ? "on the potting bench" : "in the house"} · for ${esc(bedZones(p))}</div>${planFit(p)}
+      <div class="acts"><button class="btn small" data-sownow="${p.id}">Sown today</button></div></div>`
+    : `<div class="card plan" data-sow="${s.id}">${name(s)}<div class="m">${s.sown < t ? "Was due" : "Sow"} ${esc(fmtShort(s.sown))} ${s.where === "cold" ? "on the potting bench" : "in the house"}${s.out ? " · out ~" + esc(fmtShort(s.out)) : ""}</div>
+      ${s.notes ? `<div class="n">${esc(s.notes)}</div>` : ""}<div class="acts"><button class="btn small" data-sownows="${s.id}">Sown today</button></div></div>`;
+  const doneCard = x => { const outs = live().filter(p => p.fromSowing === x.id && !p.planned);
+    return `<div class="card past" data-sow="${x.id}">${name(x)}<div class="m">Sown ${esc(fmt(x.sown))}${outs.length ? " · out to " + outs.map(p => `${areaTitle(AREA[p.area])} ${fmtShort(p.planted)}`).map(esc).join(", ") : ""}</div></div>`; };
+  document.getElementById("page-sowings").innerHTML = `<div class="page-head"><h2>Sowings</h2><button class="btn" data-act="addSowing">+ Add</button></div>` +
+    `<h3>Planned</h3>${toSow.length ? grouped(toSow.map(x => Object.assign(x, { when: x.d })), "when", dueCard)
+        .replace(/<h3>/g, '<h3 style="margin:10px 0 6px;font-size: 14px;letter-spacing:.03em;text-transform:none">') : `<p class="empty">Nothing planned. Tap + Add and choose Planned.</p>`}` +
+    `<h3>In the house</h3>${raising.length ? raising.map(sowCard).join("") : `<p class="empty">Nothing on the go in the house.</p>`}
+     <h3>Potting bench</h3>${cold.length ? cold.map(coldCard).join("") : `<p class="empty">Nothing on the potting bench.</p>`}
+     <p class="hint">Tap Transplant when they go out into a bed. Direct sowings are added from the bed itself.</p>` +
+    (done.length ? `<h3>Gone out</h3>${done.map(doneCard).join("")}` : "");
+}
+function renderNotes() {
+  const list = liveOf("notes").sort((a, b) => b.date.localeCompare(a.date) || (b.updated || 0) - (a.updated || 0));
+  document.getElementById("page-notes").innerHTML = `<div class="page-head"><h2>Notes</h2><button class="btn" data-act="addNote">+ Add</button></div>` +
+    (list.length ? grouped(list, "date", x => `<button class="card" data-note="${x.id}"><div class="m">${esc(fmt(x.date))}</div><div class="n">${esc(x.text)}</div></button>`)
+      : `<p class="empty">No notes yet. Tap + Add to write one.</p>`);
+}
+function renderAll() { renderMap(); renderSowings(); renderNotes(); if (tab === "calendar") renderCalendar(); }
+document.querySelector("main").addEventListener("click", e => {
+  const t = e.target.closest("[data-tp],[data-sownow],[data-sownows],[data-act],[data-sow],[data-cold],[data-plan],[data-note]"); if (!t || t.closest("#map") || t.closest("#page-calendar")) return;
+  if (t.dataset.tp) { const [src, id] = t.dataset.tp.split(":"); openView({ view: "transplant", src, id }); }
+  else if (t.dataset.sownow) sowPlanNow(data.plantings.find(p => p.id === t.dataset.sownow));
+  else if (t.dataset.sownows) sowPlannedSowing(data.sowings.find(s => s.id === t.dataset.sownows));
+  else if (t.dataset.cold) openView({ view: "form", area: "cold", id: t.dataset.cold, from: "cal" });
+  else if (t.dataset.plan) { const p = data.plantings.find(x => x.id === t.dataset.plan); openView({ view: "form", area: p.area, id: p.id, from: "cal" }); }
+  else if (t.dataset.sow) openView({ view: "sowform", id: t.dataset.sow });
+  else if (t.dataset.note) openView({ view: "noteform", id: t.dataset.note });
+  else if (t.dataset.act === "addSowing") openView({ view: "sowform" });
+  else if (t.dataset.act === "addNote") openView({ view: "noteform" });
+});
+function renderSowForm() {
+  const x = view.id ? data.sowings.find(s => s.id === view.id) : null;
+  const plan = x?.plan && live().find(p => p.id === x.plan);
+  const isPlan = x ? !!x.planned : !!view.plan, where = x?.where || "home";
+  const startDate = x?.sown || view.start || today();
+  sheet.innerHTML = head(x ? (isPlan ? "Edit planned sowing" : "Edit sowing") : "Add sowing", x && !isPlan ? "Sown in the house" : "") + `<form id="sform" autocomplete="off">
+    ${x && !isPlan ? "" : `<label class="f">Status</label><div class="chips">
+      <label class="chip"><input type="radio" name="sstatus" value="planned" ${isPlan ? "checked" : ""}><span>Planned</span></label>
+      <label class="chip"><input type="radio" name="sstatus" value="sown" ${isPlan ? "" : "checked"}><span>Sown</span></label></div>
+      <label class="f">Where</label><div class="chips">
+      <label class="chip"><input type="radio" name="where" value="home" ${where === "home" ? "checked" : ""}><span>In the house</span></label>
+      <label class="chip"><input type="radio" name="where" value="cold" ${where === "cold" ? "checked" : ""}><span>Potting bench</span></label></div>`}
+    <label class="f" for="crop">Crop</label><input type="text" id="crop" list="cropList" value="${esc(x?.crop)}" placeholder="e.g. Leeks" required>
+    <label class="f" for="variety">Variety</label><input type="text" id="variety" value="${esc(x?.variety)}" placeholder="optional">
+    <label class="f" for="sown" id="sownLbl">${isPlan ? "Planned sow date" : "Date sown"}</label><input type="date" id="sown" value="${esc(startDate)}" required>
+    <div id="outRow" ${isPlan ? "" : "hidden"}><label class="f" for="out">Plant out around <span style="font-weight:400">(optional, rough is fine)</span></label><input type="date" id="out" value="${esc(x?.out || "")}"></div>
+    <label class="f" for="notes">Notes</label><textarea id="notes" placeholder="optional">${esc(x?.notes)}</textarea>
+    ${plan ? `<p class="hint">Raised for your plan: ${esc(bedZones(plan))}${plan.planned ? ", out ~" + esc(fmtShort(plan.planted)) : ""}.</p>` : ""}
+    ${x && !isPlan ? `<label class="chip" style="display:inline-block;margin-top:14px"><input type="checkbox" id="sdone" ${x.done ? "checked" : ""}><span>Finished with (all out, or gave up)</span></label>` : ""}
+    <div class="err-msg" id="ferr"></div>
+    <div class="row" style="margin-top:8px">${x ? `<button type="button" class="btn danger" data-act="delItem" data-kind="sowings">Delete</button>` : ""}
+      ${x && isPlan ? `<button type="button" class="btn secondary" data-act="sowPlanned">Sown today</button>` : ""}
+      ${x && !isPlan && !x.done ? `<button type="button" class="btn secondary" data-act="tpFromSow">Transplant</button>` : ""}<button type="submit" class="btn">Save</button></div></form>`;
+  sheet.querySelectorAll("input[name=sstatus]").forEach(r => r.addEventListener("change", () => {
+    const pl = r.value === "planned", d = sheet.querySelector("#sown");
+    sheet.querySelector("#sownLbl").textContent = pl ? "Planned sow date" : "Date sown";
+    sheet.querySelector("#outRow").hidden = !pl;
+    if (!pl && d.value > today()) d.value = today();
+  }));
+  sheet.querySelector("#sform").addEventListener("submit", e => {
+    e.preventDefault();
+    const v = id => sheet.querySelector("#" + id)?.value.trim() || "", err = sheet.querySelector("#ferr");
+    const planned = sheet.querySelector("input[name=sstatus]:checked")?.value === "planned";
+    const w = sheet.querySelector("input[name=where]:checked")?.value || "home";
+    if (!v("crop")) return err.textContent = "Add a crop name.";
+    if (!v("sown")) return err.textContent = planned ? "Add roughly when you'll sow it." : "Add the date sown.";
+    if (planned && v("out") && v("out") < v("sown")) return err.textContent = "Plant-out date is before the sow date.";
+    if (!planned && w === "cold") {
+      // potting bench seedlings live on the potting bench on the map
+      data.plantings.push({ id: uid(), area: "cold", zones: [0], crop: v("crop"), variety: v("variety"), method: "sown", planted: v("sown"), cleared: null, notes: v("notes"), colour: "leaf", updated: Date.now() });
+      if (x) Object.assign(x, { deleted: true, updated: Date.now() });
+      changed(); toast("Added to the potting bench"); return closeSheet();
+    }
+    const rec = { id: x?.id || uid(), crop: v("crop"), variety: v("variety"), sown: v("sown"), notes: v("notes"), updated: Date.now(),
+      ...(planned ? { planned: true, where: w, out: v("out") || null } : { done: !!sheet.querySelector("#sdone")?.checked }) };
+    if (x) { Object.assign(x, rec); if (!planned) { delete x.planned; delete x.where; delete x.out; } } else (data.sowings = data.sowings || []).push(rec);
+    changed(); toast(x ? "Saved" : planned ? "Sowing planned" : "Sowing added"); closeSheet();
+  });
+  if (!x) setTimeout(() => sheet.querySelector("#crop")?.focus(), 250);
+}
+function renderNoteForm() {
+  const x = view.id ? data.notes.find(s => s.id === view.id) : null;
+  sheet.innerHTML = head(x ? "Edit note" : "Add note") + `<form id="nform" autocomplete="off">
+    <label class="f" for="ndate">Date</label><input type="date" id="ndate" value="${esc(x?.date || today())}" required>
+    <label class="f" for="ntext">Note</label><textarea id="ntext" style="min-height:160px" required>${esc(x?.text)}</textarea>
+    <div class="err-msg" id="ferr"></div>
+    <div class="row" style="margin-top:8px">${x ? `<button type="button" class="btn danger" data-act="delItem" data-kind="notes">Delete</button>` : ""}<button type="submit" class="btn">Save</button></div></form>`;
+  sheet.querySelector("#nform").addEventListener("submit", e => {
+    e.preventDefault();
+    const date = sheet.querySelector("#ndate").value, text = sheet.querySelector("#ntext").value.trim(), err = sheet.querySelector("#ferr");
+    if (!text) return err.textContent = "Write something first.";
+    if (!date) return err.textContent = "Add a date.";
+    const rec = { id: x?.id || uid(), date, text, updated: Date.now() };
+    if (x) Object.assign(x, rec); else (data.notes = data.notes || []).push(rec);
+    changed(); toast(x ? "Saved" : "Note added"); closeSheet();
+  });
+  if (!x) setTimeout(() => sheet.querySelector("#ntext")?.focus(), 250);
+}
+
+/* a planned sowing has been sown: in the house it becomes a sowing; on the potting bench it moves into the potting bench */
+function sowPlannedSowing(s, date) {
+  const d = date || today(), now = Date.now();
+  if (s.where === "cold") {
+    data.plantings.push({ id: uid(), area: "cold", zones: [0], crop: s.crop, variety: s.variety || "", method: "sown", planted: d, cleared: null, notes: s.notes || "", colour: "leaf", updated: now });
+    Object.assign(s, { deleted: true, updated: now });
+  } else { Object.assign(s, { sown: d, updated: now }); delete s.planned; }
+  changed(); toast(s.where === "cold" ? "Added to the potting bench" : "Moved to In the house");
+}
+
+/* ---------- Transplant: from a home sowing or the potting bench into a bed ---------- */
+const tpSource = () => view.src === "sow" ? data.sowings.find(s => s.id === view.id) : data.plantings.find(p => p.id === view.id);
+function renderTransplant() {
+  const s = tpSource(), from = view.src === "sow" ? "home" : "cold", sown = s.sown || s.planted;
+  // plans this could fulfil: the one it was sown for, or any plan for the same crop
+  const linked = s.plan && live().find(p => p.id === s.plan && p.planned && p.area !== "cold");
+  const cands = linked ? [linked] : live().filter(p => p.planned && p.area !== "cold" && p.crop.trim().toLowerCase() === s.crop.trim().toLowerCase())
+    .sort((a, b) => a.planted.localeCompare(b.planted));
+  if (view.init == null) { view.init = 1; const c = cands[0]; view.usePlan = c ? c.id : ""; view.bed = c ? c.area : ""; view.zones = c ? [...c.zones] : []; view.date = today(); view.allOut = true; }
+  const bed = AREA[view.bed];
+  sheet.innerHTML = head("Transplant " + s.crop, `Sown ${from === "home" ? "in the house" : "on the potting bench"} ${fmt(sown)}`) + `<form id="tform" autocomplete="off">
+    ${cands.length ? `<label class="f">Use a plan</label><div class="chips">${cands.map(p => `<label class="chip"><input type="radio" name="tplan" value="${p.id}" ${view.usePlan === p.id ? "checked" : ""}><span>${esc(bedZones(p))} · ~${esc(fmtShort(p.planted))}</span></label>`).join("")}
+      <label class="chip"><input type="radio" name="tplan" value="" ${view.usePlan ? "" : "checked"}><span>No plan</span></label></div>` : ""}
+    <label class="f">Bed</label><div class="chips">${BEDS.filter(a => a.id !== "cold").map(a => `<label class="chip"><input type="radio" name="tbed" value="${a.id}" ${view.bed === a.id ? "checked" : ""}><span>${esc(a.no)}</span></label>`).join("")}</div>
+    ${bed && bed.layout !== "single" ? `<label class="f">${bed.layout === "quad" ? "Quarters" : "Zones"}</label><div class="chips">${ZONE_NAMES[bed.layout].map((n, i) =>
+      `<label class="chip"><input type="checkbox" name="tzone" value="${i}" ${view.zones.includes(i) ? "checked" : ""}><span>${esc(n)}</span></label>`).join("")}</div>` : ""}
+    <label class="f" for="tdate">Date transplanted</label><input type="date" id="tdate" value="${esc(view.date)}">
+    <label class="chip" style="display:inline-block;margin-top:14px"><input type="checkbox" id="allOut" ${view.allOut ? "checked" : ""}><span>That's all of them</span></label>
+    <p class="hint">Untick if some are still waiting to go out.</p>
+    <div class="err-msg" id="ferr"></div>
+    <div class="row" style="margin-top:8px"><button type="submit" class="btn">Transplant</button></div></form>`;
+  const keep = () => { view.date = sheet.querySelector("#tdate").value; view.allOut = sheet.querySelector("#allOut").checked;
+    view.zones = [...sheet.querySelectorAll("input[name=tzone]:checked")].map(b => +b.value); };
+  sheet.querySelectorAll("input[name=tplan]").forEach(r => r.addEventListener("change", () => {
+    keep(); view.usePlan = r.value; const p = live().find(x => x.id === r.value); if (p) { view.bed = p.area; view.zones = [...p.zones]; } renderTransplant(); }));
+  sheet.querySelectorAll("input[name=tbed]").forEach(r => r.addEventListener("change", () => {
+    keep(); view.bed = r.value; view.zones = AREA[r.value].layout === "single" ? [0] : []; renderTransplant(); }));
+  sheet.querySelector("#tform").addEventListener("submit", e => { e.preventDefault(); keep(); saveTransplant(s, from, sown); });
+}
+function saveTransplant(s, from, sown) {
+  const err = sheet.querySelector("#ferr"), a = AREA[view.bed];
+  if (!a) return err.textContent = "Pick a bed.";
+  const zones = a.layout === "single" ? [0] : view.zones;
+  if (!zones.length) return err.textContent = "Pick at least one zone.";
+  if (!view.date) return err.textContent = "Add the transplant date.";
+  if (view.date < sown) return err.textContent = "That's before they were sown.";
+  const now = Date.now(), plan = view.usePlan && data.plantings.find(p => p.id === view.usePlan);
+  const common = { area: a.id, zones: zones.sort((x, y) => x - y), planted: view.date, method: "transplanted", raisedAt: from, sown, updated: now,
+    [from === "home" ? "fromSowing" : "fromCold"]: s.id };
+  if (plan) { Object.assign(plan, common, { sownDone: true }); delete plan.planned; }
+  else data.plantings.push({ id: uid(), crop: s.crop, variety: s.variety || "", cleared: null, expected: null, notes: "", colour: s.colour || "leaf", ...common });
+  if (view.allOut) { if (from === "home") s.done = true; else s.cleared = view.date; s.updated = now; }
+  changed(); toast("Transplanted to " + areaTitle(a)); closeSheet();
+}
+
+/* ---------- Sheet ---------- */
+const backdrop = document.getElementById("backdrop"), sheet = document.getElementById("sheet");
+function openView(v) { view = v; renderSheet(); backdrop.classList.remove("hidden"); sheet.scrollTop = 0; }
+function closeSheet() { view = null; backdrop.classList.add("hidden"); sheet.innerHTML = ""; }
+backdrop.addEventListener("click", e => { if (e.target === backdrop) closeSheet(); });
+function renderSheet() {
+  if (!view) return;
+  if (view.view === "bed") renderBed();
+  else if (view.view === "form") renderForm();
+  else if (view.view === "settings") renderSettings();
+  else if (view.view === "sowform") renderSowForm();
+  else if (view.view === "noteform") renderNoteForm();
+  else if (view.view === "transplant") renderTransplant();
+}
+const head = (title, sub, back) => `<div class="sheet-head">${back ? `<button class="icon-btn" data-act="back" aria-label="Back">‹</button>` : ""}<h2>${esc(title)}${sub ? `<span class="sub">${esc(sub)}</span>` : ""}</h2><button class="icon-btn" data-act="close" aria-label="Close">✕</button></div>`;
+
+function plantingCard(p, a, isPast) {
+  const z = zoneText(a, p.zones);
+  const where = raisedWhere(p), clr = p.expected ? " → clear ~" + fmtShort(p.expected) : "";
+  let dates;
+  if (p.planned) dates = raised(p)
+    ? `${p.sownDone ? "Sown" : "Sow ~"}${p.sown ? fmtShort(p.sown) : "?"}${where ? " (" + where + ")" : ""} · out ~${fmtShort(p.planted)}${clr}`
+    : `Direct sow ~${fmtShort(p.planted)}${clr}`;
+  else if (isPast) dates = `${fmt(p.planted)} → ${fmt(p.cleared)} · ${raised(p) ? "transplanted" : "direct sown"}`;
+  else dates = raised(p)
+    ? `${p.sown ? "Sown " + fmtShort(p.sown) + (where ? " (" + where + ")" : "") + " · " : ""}Out ${fmt(p.planted)}${p.expected ? " · clear ~" + fmtShort(p.expected) : ""}`
+    : `${p.area === "cold" ? "Sown" : "Direct sown"} ${fmt(p.planted)}${p.expected ? " · clear ~" + fmtShort(p.expected) : ""}`;
+  return `<button class="card ${isPast ? "past" : ""}${p.planned ? " plan" : ""}" data-edit="${p.id}">
+    <div class="t"><span class="swatch-dot" style="background:${colOf(p)}"></span><span>${esc(p.crop)}${p.variety ? ` <em>· ${esc(p.variety)}</em>` : ""}</span></div>
+    <div class="m">${[z, dates].filter(Boolean).map(esc).join(" · ")}</div>
+    ${p.notes ? `<div class="n">${esc(p.notes)}</div>` : ""}</button>`;
+}
+
+function renderBed() {
+  const a = AREA[view.area], one = view.only != null, inZ = p => !one || p.zones.includes(view.only);
+  const act = active(a.id).filter(inZ), hist = past(a.id).filter(inZ), pl = plans(a.id).filter(inZ);
+  const mini = ZONE_NAMES[a.layout].map((name, i) => {
+    const here = act.filter(p => p.zones.includes(i)), nx = nextFor(a.id, i);
+    const cols = here.map(colOf), bg = cols.length === 1 ? cols[0] : cols.length ? `linear-gradient(${cols.map((c, j) => `${c} ${j * 100 / cols.length}% ${(j + 1) * 100 / cols.length}%`).join(",")})` : "";
+    return `<button class="${here.length ? "planted" : ""}" data-zone="${i}" style="${bg ? `background:${bg};color:${inkOn(cols[0])}` : ""}">${a.layout !== "single" ? `<small>${esc(name)}</small>` : ""}${here.map(p => `<span>${esc(p.crop)}</span>`).join("<br>") || (nx ? "" : "<small>+</small>")}${nx ? `<span class="nx">→ ${esc(nx.crop)}</span>` : ""}</button>`;
+  });
+  if (upN(a.layout)) mini.reverse();
+  sheet.innerHTML = head(areaTitle(a) + (one ? " · Zone " + (view.only + 1) : ""), one ? "" : a.size) +
+    (one ? "" : `<div class="mini ${a.layout}">${mini.join("")}</div><p class="hint">Tap a ${a.layout === "single" ? "space" : "zone"} to add a planting there.</p>`) + `
+     <div class="row" style="margin-top:12px"><button class="btn" data-act="add">+ Add planting</button><button class="btn secondary" data-act="plan">+ Plan</button></div>
+     <h3>Growing now</h3>${act.length ? act.map(p => plantingCard(p, a) +
+       (a.id === "cold" ? `<button class="btn secondary small" data-tpc="${p.id}" style="margin:-2px 0 12px">Transplant out</button>` : "")).join("") : `<p class="empty">Nothing recorded.</p>`}
+     <h3>Planned</h3>${pl.length ? pl.map(p => plantingCard(p, a)).join("") : `<p class="empty">Nothing planned. Tap + Plan to add what's going in next.</p>`}
+     <h3>History</h3>${hist.length ? hist.map(p => plantingCard(p, a, true)).join("") : `<p class="empty">Nothing cleared yet.</p>`}${one ? `<button class="btn secondary block" data-act="whole" style="margin-top:16px">See the whole bed</button>` : ""}`;
+}
+
+function renderForm() {
+  const a = AREA[view.area];
+  const p = view.id ? data.plantings.find(x => x.id === view.id) : null;
+  const plan = p ? !!p.planned : !!view.plan;
+  const zones = p ? p.zones : (view.zone != null ? [view.zone] : a.layout === "single" ? [0] : []);
+  const isCold = a.id === "cold";
+  // how it gets into the bed: direct, or raised in the house / on the potting bench then transplanted
+  const mode = isCold ? "direct" : p ? (raised(p) ? (p.raisedAt === "cold" ? "cold" : "home") : "direct") : "direct";
+  const start = p?.planted || view.start || today();
+  const sownVal = p?.sown || (plan && mode !== "direct" ? addDays(start, -42) : "");
+  const expected = p ? (p.expected || "") : (plan ? addMonths(start, 3) : "");
+  const dateLbl = (pl, m) => m === "direct" ? (pl ? "Planned sow date" : (isCold ? "Date sown" : "Date direct sown")) : (pl ? "Planned transplant date" : "Date transplanted");
+  const title = p ? (plan ? "Edit plan" : "Edit planting") : (plan ? "Plan a crop" : "Add planting");
+  const chips = a.layout === "single" ? "" :
+    `<label class="f">${a.layout === "quad" ? "Quarters" : "Zones"}</label><div class="chips">${ZONE_NAMES[a.layout].map((n, i) =>
+      `<label class="chip"><input type="checkbox" name="zone" value="${i}" ${zones.includes(i) ? "checked" : ""}><span>${esc(n)}</span></label>`).join("")}
+      <label class="chip"><input type="checkbox" id="allZones"><span>All</span></label></div>`;
+  sheet.innerHTML = head(title, areaTitle(a), !view.from) +
+    `<form id="pform" autocomplete="off">
+      <label class="f">Status</label><div class="chips">
+        <label class="chip"><input type="radio" name="status" value="planned" ${plan ? "checked" : ""}><span>Planned</span></label>
+        <label class="chip"><input type="radio" name="status" value="growing" ${plan ? "" : "checked"}><span>In the ground</span></label></div>
+      <label class="f" for="crop">Crop</label><input type="text" id="crop" list="cropList" value="${esc(p?.crop)}" placeholder="e.g. Broad beans" required>
+      <label class="f" for="variety">Variety</label><input type="text" id="variety" value="${esc(p?.variety)}" placeholder="optional">
+      ${chips}
+      ${isCold ? "" : `<label class="f">How it goes in</label><div class="chips">
+        <label class="chip"><input type="radio" name="mode" value="direct" ${mode === "direct" ? "checked" : ""}><span>Direct sow</span></label>
+        <label class="chip"><input type="radio" name="mode" value="home" ${mode === "home" ? "checked" : ""}><span>Raised in the house</span></label>
+        <label class="chip"><input type="radio" name="mode" value="cold" ${mode === "cold" ? "checked" : ""}><span>Raised on the bench</span></label></div>`}
+      <div id="fitBox" class="fitbox"></div>
+      <label class="f">Colour on the map</label><div class="chips">${CROP_COLOURS.map(([k, n, h]) =>
+        `<label class="chip col"><input type="radio" name="colour" value="${k}" ${(p?.colour || "leaf") === k ? "checked" : ""}><span><i style="background:${h}"></i>${esc(n)}</span></label>`).join("")}</div>
+      <div id="sownRow" ${mode === "direct" ? "hidden" : ""}><label class="f" for="sown" id="sownLbl">${plan && !p?.sownDone ? "Planned sow date" : "Date sown"} <span style="font-weight:400">${plan ? "" : "(optional)"}</span></label>
+        <input type="date" id="sown" value="${esc(sownVal)}"></div>
+      <label class="f" for="planted" id="plantedLbl">${dateLbl(plan, mode)}</label><input type="date" id="planted" value="${esc(start)}" required>
+      <label class="f" for="expected" id="expectedLbl">Expect to clear <span style="font-weight:400">${plan ? "(rough is fine)" : "(optional, for the calendar)"}</span></label>
+      <input type="date" id="expected" value="${esc(expected)}">
+      <label class="f" for="notes">Notes</label><textarea id="notes" placeholder="optional">${esc(p?.notes)}</textarea>
+      ${p ? `<div id="clearedRow" ${plan ? "hidden" : ""}><label class="f" for="cleared">Date cleared <span style="font-weight:400">(leave empty if still growing)</span></label>
+        <div class="date-row"><input type="date" id="cleared" value="${esc(p.cleared || "")}"><button type="button" class="btn secondary" data-act="clearToday">Today</button><button type="button" class="btn secondary" data-act="clearNone">None</button></div></div>` : ""}
+      <div class="err-msg" id="ferr"></div>
+      <div class="row" style="margin-top:8px">${p ? `<button type="button" class="btn danger" data-act="delete">Delete</button>` : ""}${p && plan ? (mode === "direct"
+        ? `<button type="button" class="btn secondary" data-act="startNow">Sown today</button>`
+        : p.sownDone ? `<button type="button" class="btn secondary" data-act="startNow">Transplanted today</button>`
+        : `<button type="button" class="btn secondary" data-act="sowNow">Sown today</button>`) : ""}<button type="submit" class="btn">Save</button></div>
+    </form>`;
+  const all = sheet.querySelector("#allZones");
+  if (all) {
+    const boxes = [...sheet.querySelectorAll("input[name=zone]")];
+    const sync = () => all.checked = boxes.every(b => b.checked);
+    sync(); boxes.forEach(b => b.addEventListener("change", sync));
+    all.addEventListener("change", () => boxes.forEach(b => b.checked = all.checked));
+  }
+  // live count of what fits in the chosen zones
+  const fit = () => { const z = a.layout === "single" ? [0] : [...sheet.querySelectorAll("input[name=zone]:checked")].map(b => +b.value);
+    sheet.querySelector("#fitBox").innerHTML = fitHtml(sheet.querySelector("#crop").value, sheet.querySelector("#variety").value, a.id, z, (sheet.querySelector("input[name=mode]:checked")?.value || "direct") === "direct"); };
+  sheet.querySelector("#pform").addEventListener("input", fit); sheet.querySelector("#pform").addEventListener("change", fit); fit();
+  // switching between planned and in the ground relabels the dates
+  sheet.querySelectorAll("input[name=status],input[name=mode]").forEach(r => r.addEventListener("change", () => {
+    const isPlan = sheet.querySelector("input[name=status]:checked").value === "planned";
+    const m = sheet.querySelector("input[name=mode]:checked")?.value || "direct";
+    sheet.querySelector("#plantedLbl").textContent = dateLbl(isPlan, m);
+    sheet.querySelector("#sownRow").hidden = m === "direct";
+    sheet.querySelector("#sownLbl").innerHTML = (isPlan && !p?.sownDone ? "Planned sow date" : "Date sown") + (isPlan ? "" : ' <span style="font-weight:400">(optional)</span>');
+    sheet.querySelector("#expectedLbl span").textContent = isPlan ? "(rough is fine)" : "(optional, for the calendar)";
+    const d = sheet.querySelector("#planted");
+    if (!isPlan && d.value > today()) d.value = today();
+    const sw = sheet.querySelector("#sown");
+    if (m !== "direct" && isPlan && !sw.value && d.value) sw.value = addDays(d.value, -42);
+    const exp = sheet.querySelector("#expected");
+    if (isPlan && !exp.value && d.value) exp.value = addMonths(d.value, 3);
+    const cr = sheet.querySelector("#clearedRow"); if (cr) cr.hidden = isPlan;
+  }));
+  sheet.querySelector("#pform").addEventListener("submit", e => { e.preventDefault(); savePlanting(a, p); });
+  if (!p) setTimeout(() => sheet.querySelector("#crop")?.focus(), 250);
+}
+
+function savePlanting(a, p) {
+  const v = id => sheet.querySelector("#" + id)?.value.trim() || "";
+  const zones = a.layout === "single" ? [0] : [...sheet.querySelectorAll("input[name=zone]:checked")].map(b => +b.value);
+  const planned = sheet.querySelector("input[name=status]:checked")?.value === "planned";
+  const err = sheet.querySelector("#ferr");
+  if (!v("crop")) return err.textContent = "Add a crop name.";
+  if (!zones.length) return err.textContent = "Pick at least one zone.";
+  if (!v("planted")) return err.textContent = planned ? "Add a planned start date." : "Add the date planted.";
+  const mode = a.id === "cold" ? "direct" : sheet.querySelector("input[name=mode]:checked")?.value || "direct";
+  const sown = mode !== "direct" ? v("sown") : "";
+  if (planned && mode !== "direct" && !sown) return err.textContent = "Add roughly when you'll sow them.";
+  if (sown && sown > v("planted")) return err.textContent = "The sow date is after the transplant date.";
+  if (planned && !v("expected")) return err.textContent = "Add roughly when you'll clear it, so it shows on the calendar.";
+  if (v("expected") && v("expected") < v("planted")) return err.textContent = "Expected clear date is before the start date.";
+  const cleared = p && !planned ? v("cleared") : "";
+  if (cleared && cleared < v("planted")) return err.textContent = "Cleared date is before the planting date.";
+  const wasPlanned = !!p?.planned;
+  const rec = { id: p?.id || uid(), area: a.id, zones: zones.sort((x, y) => x - y), crop: v("crop"), variety: v("variety"),
+    method: mode === "direct" ? "sown" : "transplanted", raisedAt: mode === "direct" ? null : mode, sown: sown || null,
+    planted: v("planted"), cleared: cleared || null, expected: v("expected") || null, planned: planned || undefined,
+    notes: v("notes"), colour: sheet.querySelector("input[name=colour]:checked")?.value || "leaf", updated: Date.now() };
+  if (p) { Object.assign(p, rec); if (!planned) delete p.planned; } else { if (!planned) delete rec.planned; data.plantings.push(rec); }
+  // a raised plan has gone into the bed: the seedlings it came from are finished with
+  if (p && wasPlanned && !planned && mode !== "direct") {
+    const src = sowSource(p.id);
+    if (src && data.sowings.includes(src)) Object.assign(src, { done: true, updated: Date.now() });
+    else if (src && !src.cleared) Object.assign(src, { cleared: v("planted"), updated: Date.now() });
+    p.sownDone = true; if (src) p[data.sowings.includes(src) ? "fromSowing" : "fromCold"] = src.id;
+  }
+  changed(); toast(p ? "Saved" : planned ? "Plan added" : "Planting added");
+  if (view.from) closeSheet(); else openView({ view: "bed", area: a.id, only: view.only });
+}
+
+sheet.addEventListener("click", e => {
+  const t = e.target.closest("[data-act],[data-zone],[data-edit],[data-tpc]"); if (!t) return;
+  if (t.dataset.tpc) return openView({ view: "transplant", src: "cold", id: t.dataset.tpc });
+  if (t.dataset.zone != null && view.view === "bed") return openView({ view: "form", area: view.area, zone: +t.dataset.zone });
+  if (t.dataset.edit) return openView({ view: "form", area: view.area, id: t.dataset.edit, only: view.only });
+  const act = t.dataset.act;
+  if (act === "close") closeSheet();
+  else if (act === "whole") openView({ view: "bed", area: view.area });
+  else if (act === "back") openView({ view: "bed", area: view.area, only: view.only });
+  else if (act === "add") openView({ view: "form", area: view.area, zone: view.only, only: view.only });
+  else if (act === "plan") openView({ view: "form", area: view.area, zone: view.only, only: view.only, plan: true });
+  else if (act === "clearToday") sheet.querySelector("#cleared").value = today();
+  else if (act === "clearNone") sheet.querySelector("#cleared").value = "";
+  else if (act === "sowNow") { const p = data.plantings.find(x => x.id === view.id); sowPlanNow(p); renderSheet(); }
+  else if (act === "sowPlanned") { sowPlannedSowing(data.sowings.find(s => s.id === view.id)); closeSheet(); }
+  else if (act === "tpFromSow") openView({ view: "transplant", src: "sow", id: view.id });
+  else if (act === "startNow") {
+    // turn the plan into a planting, dated today
+    sheet.querySelector("input[name=status][value=growing]").checked = true;
+    sheet.querySelector("input[name=status][value=growing]").dispatchEvent(new Event("change"));
+    sheet.querySelector("#planted").value = today();
+    sheet.querySelector("#pform").requestSubmit();
+  }
+  else if (act === "delete") {
+    if (!t.dataset.armed) { t.dataset.armed = "1"; t.textContent = "Tap again to delete"; setTimeout(() => { if (t.isConnected) { delete t.dataset.armed; t.textContent = "Delete"; } }, 4000); return; }
+    const p = data.plantings.find(x => x.id === view.id);
+    Object.assign(p, { deleted: true, updated: Date.now() });
+    changed(); toast("Deleted");
+    if (view.from) closeSheet(); else openView({ view: "bed", area: view.area, only: view.only });
+  }
+  else if (act === "delItem") {
+    if (!t.dataset.armed) { t.dataset.armed = "1"; t.textContent = "Tap again to delete"; setTimeout(() => { if (t.isConnected) { delete t.dataset.armed; t.textContent = "Delete"; } }, 4000); return; }
+    const x = data[t.dataset.kind].find(i => i.id === view.id);
+    Object.assign(x, { deleted: true, updated: Date.now() });
+    changed(); toast("Deleted"); closeSheet();
+  }
+  else if (act === "saveCfg") saveSettings();
+  else if (act === "export") exportData();
+  else if (act === "import") sheet.querySelector("#importFile").click();
+});
+
+/* ---------- Settings ---------- */
+document.getElementById("settingsBtn").onclick = () => openView({ view: "settings" });
+function renderSettings() {
+  sheet.innerHTML = head("Settings", "Sync with GitHub") + `<div class="settings">
+    <p>Your plantings are saved on this device and copied to a file in a GitHub repository, so they're backed up and stay in step if you use more than one device. This only needs setting up once on each device.</p>
+    <label class="f" for="cOwner">GitHub username</label><input type="text" id="cOwner" value="${esc(cfg.owner)}" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label class="f" for="cRepo">Repository for the data</label><input type="text" id="cRepo" value="${esc(cfg.repo)}" placeholder="e.g. polytunnel-data" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label class="f" for="cBranch">Branch</label><input type="text" id="cBranch" value="${esc(cfg.branch)}" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label class="f" for="cPath">Data file path</label><input type="text" id="cPath" value="${esc(cfg.path)}" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <label class="f" for="cToken">Access token</label><input type="password" id="cToken" value="${esc(cfg.token)}" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <div class="err-msg" id="serr"></div>
+    <button class="btn block" data-act="saveCfg">Save and sync</button>
+    <h3>Getting a token</h3>
+    <ol><li>On GitHub go to Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token.</li>
+    <li>Repository access: <b>Only select repositories</b> → pick the data repository.</li>
+    <li>Permissions → Repository permissions → <b>Contents: Read and write</b>.</li>
+    <li>Generate, copy it and paste it above.</li></ol>
+    <h3>Backup</h3>
+    <div class="row"><button class="btn secondary" data-act="export">Export</button><button class="btn secondary" data-act="import">Import</button></div>
+    <input type="file" id="importFile" accept="application/json,.json" hidden>
+    <p class="hint">Import merges a backup file into what's already here.</p></div>`;
+  sheet.querySelector("#importFile").addEventListener("change", importData);
+}
+async function saveSettings() {
+  const v = id => sheet.querySelector("#" + id).value.trim();
+  cfg = { owner: v("cOwner"), repo: v("cRepo"), branch: v("cBranch") || "main", path: (v("cPath") || "data/polytunnel.json").replace(/^\/+/, ""), token: v("cToken") };
+  localStorage.setItem(LS_CFG, JSON.stringify(cfg));
+  const err = sheet.querySelector("#serr"); err.textContent = "";
+  if (!configured()) { err.textContent = "Fill in username, repository and token to sync."; setStatus(); return; }
+  dirty = true; saveLocal();
+  const ok = await sync();
+  if (ok) { toast("Synced"); closeSheet(); } else err.textContent = lastError;
+}
+function exportData() {
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `polytunnel-${today()}.json`;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function importData(e) {
+  const f = e.target.files[0]; if (!f) return;
+  try { const incoming = JSON.parse(await f.text()); if (!KINDS.some(k => Array.isArray(incoming[k]))) throw 0;
+    data = merge(data, incoming); changed(); toast("Backup imported"); }
+  catch { toast("That file isn't a polytunnel backup"); }
+  e.target.value = "";
+}
+
+/* ---------- Sync (GitHub Contents API) ---------- */
+let syncing = false, again = false, timer = null, lastError = "";
+const configured = () => !!(cfg.owner && cfg.repo && cfg.token);
+const pill = document.getElementById("syncPill"), pillText = document.getElementById("syncText");
+function setStatus(state, text) {
+  pill.className = "pill " + (state || "");
+  pillText.textContent = text || (configured() ? (dirty ? "Not synced" : "Synced") : "Local only");
+}
+pill.onclick = () => configured() ? sync().then(ok => ok && toast("Synced")) : openView({ view: "settings" });
+
+function changed() { dirty = true; saveLocal(); renderAll(); setStatus(configured() ? "busy" : "", configured() ? "Saving…" : undefined); clearTimeout(timer); timer = setTimeout(sync, 800); }
+
+function merge(a, b) {
+  const out = { version: 1 };
+  for (const k of KINDS) {
+    const m = new Map();
+    for (const p of [...(a[k] || []), ...(b[k] || [])]) {
+      const cur = m.get(p.id);
+      if (!cur || (p.updated || 0) > (cur.updated || 0)) m.set(p.id, p);
+    }
+    out[k] = [...m.values()];
+  }
+  return out;
+}
+const canon = d => JSON.stringify(KINDS.map(k => [...(d[k] || [])].sort((x, y) => x.id.localeCompare(y.id))));
+function b64enc(str) { const by = new TextEncoder().encode(str); let s = ""; for (let i = 0; i < by.length; i += 0x8000) s += String.fromCharCode(...by.subarray(i, i + 0x8000)); return btoa(s); }
+function b64dec(b64) { const s = atob(b64.replace(/\s/g, "")); return new TextDecoder().decode(Uint8Array.from(s, c => c.charCodeAt(0))); }
+const apiUrl = () => `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${cfg.path.split("/").map(encodeURIComponent).join("/")}`;
+const hdrs = () => ({ Authorization: "Bearer " + cfg.token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" });
+function explain(status) {
+  if (status === 401) return "GitHub rejected the token. Check it's pasted correctly and hasn't expired.";
+  if (status === 403) return "The token doesn't have permission. It needs Contents: Read and write on this repository.";
+  if (status === 404) return "Couldn't find that repository. Check the username, repository name and branch, and that the token can access it.";
+  return "GitHub error " + status + ".";
+}
+async function pull() {
+  const r = await fetch(apiUrl() + "?ref=" + encodeURIComponent(cfg.branch) + "&t=" + Date.now(), { headers: hdrs(), cache: "no-store" });
+  if (r.status === 404) {
+    // file missing is fine if the repo exists
+    const repo = await fetch(`https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}`, { headers: hdrs(), cache: "no-store" });
+    if (!repo.ok) throw new Error(explain(repo.status));
+    return { remote: { version: 1, plantings: [], sowings: [], notes: [] }, sha: null };
+  }
+  if (!r.ok) throw new Error(explain(r.status));
+  const j = await r.json();
+  return { remote: JSON.parse(b64dec(j.content || "") || '{"plantings":[]}'), sha: j.sha };
+}
+async function push(body, sha) {
+  return fetch(apiUrl(), { method: "PUT", headers: { ...hdrs(), "Content-Type": "application/json" }, body: JSON.stringify({
+    message: "Update polytunnel " + new Date().toISOString().slice(0, 16).replace("T", " "),
+    content: b64enc(JSON.stringify(body, null, 1)), branch: cfg.branch, ...(sha ? { sha } : {}) }) });
+}
+async function sync() {
+  if (!configured()) { setStatus(); return false; }
+  if (syncing) { again = true; return false; }
+  syncing = true; setStatus("busy", "Syncing…");
+  try {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const { remote, sha } = await pull();
+      const merged = merge(data, remote);
+      data = merged; saveLocal(); renderAll(); if (view && view.view === "bed") renderSheet();
+      if (canon(merged) === canon(remote)) { dirty = false; break; }
+      const r = await push(merged, sha);
+      if (r.ok) { dirty = false; break; }
+      if (r.status === 409 || r.status === 422) continue; // someone else saved first: re-pull and merge
+      throw new Error(explain(r.status));
+    }
+    saveLocal(); lastError = "";
+    setStatus(dirty ? "err" : "ok", dirty ? "Sync conflict" : "Synced " + new Date().toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }));
+    return !dirty;
+  } catch (e) {
+    lastError = e.message === "Failed to fetch" ? "Couldn't reach GitHub. Changes are saved on this device and will sync later." : e.message;
+    setStatus("err", navigator.onLine ? "Sync error" : "Offline");
+    return false;
+  } finally {
+    syncing = false;
+    if (again) { again = false; setTimeout(sync, 100); }
+  }
+}
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") sync(); });
+window.addEventListener("online", () => sync());
+
+/* ---------- Toast ---------- */
+let toastT; function toast(msg) { const t = document.getElementById("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1800); }
+
+renderAll(); showTab(tab); setStatus(); sync();
+</script>
+</body>
+</html>

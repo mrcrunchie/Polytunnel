@@ -1,0 +1,426 @@
+{
+ "about": "Spacings in cm. spacing = between plants or clumps; rowSpacing = between rows if different; rows = fixed rows across a 1.2 m bed; seeds = per module; keep = plants left per module; source 'estimate' = not checked against a published guide.",
+ "spares": 0.25,
+ "crops": [
+  {
+   "name": "Beetroot",
+   "aliases": [
+    "beetroot",
+    "beet",
+    "beets"
+   ],
+   "spacing": 30,
+   "seeds": 4,
+   "keep": "3-5",
+   "multi": true,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Chard",
+   "aliases": [
+    "chard",
+    "swiss chard"
+   ],
+   "spacing": 30,
+   "seeds": 3,
+   "keep": "1-2",
+   "multi": true,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Florence fennel",
+   "aliases": [
+    "fennel",
+    "florence fennel",
+    "bulb fennel"
+   ],
+   "spacing": 25,
+   "seeds": 3,
+   "keep": "1-2",
+   "multi": true,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Leeks",
+   "aliases": [
+    "leek",
+    "leeks"
+   ],
+   "spacing": 25,
+   "seeds": "5-6",
+   "keep": "2-4",
+   "multi": true,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Spring onions",
+   "aliases": [
+    "spring onion",
+    "spring onions",
+    "salad onion",
+    "salad onions",
+    "white lisbon"
+   ],
+   "spacing": 25,
+   "seeds": "8-10",
+   "keep": "6-10",
+   "multi": true,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Onions",
+   "aliases": [
+    "onion",
+    "onions"
+   ],
+   "spacing": 30,
+   "seeds": "6-7",
+   "keep": "4-5",
+   "multi": true,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Peas (pods)",
+   "aliases": [
+    "pea",
+    "peas"
+   ],
+   "spacing": 15,
+   "rowSpacing": 75,
+   "seeds": "2-3",
+   "keep": "1-3",
+   "rows": 2,
+   "multi": true,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Pea shoots",
+   "aliases": [
+    "pea shoot",
+    "pea shoots"
+   ],
+   "spacing": 22,
+   "seeds": "4-5",
+   "keep": "3-5",
+   "multi": true,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Radish",
+   "aliases": [
+    "radish",
+    "radishes"
+   ],
+   "spacing": 15,
+   "seeds": 5,
+   "keep": "4-5",
+   "multi": true,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Rocket",
+   "aliases": [
+    "rocket"
+   ],
+   "spacing": 22,
+   "seeds": "3-4",
+   "keep": "2-3",
+   "multi": true,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Spinach",
+   "aliases": [
+    "spinach",
+    "salad spinach"
+   ],
+   "spacing": 22,
+   "seeds": 4,
+   "keep": "3-4",
+   "multi": true,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Turnips",
+   "aliases": [
+    "turnip",
+    "turnips"
+   ],
+   "spacing": 30,
+   "seeds": 5,
+   "keep": "3-4",
+   "multi": true,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Basil",
+   "aliases": [
+    "basil"
+   ],
+   "spacing": 25,
+   "seeds": "3-4",
+   "keep": "1-3",
+   "multi": true,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Herbs",
+   "aliases": [
+    "chervil",
+    "coriander",
+    "dill",
+    "parsley"
+   ],
+   "spacing": 22,
+   "seeds": 3,
+   "keep": "1-2",
+   "multi": true,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Salad kale",
+   "aliases": [
+    "salad kale",
+    "baby kale"
+   ],
+   "spacing": 22,
+   "seeds": 4,
+   "keep": "3",
+   "multi": true,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Kale / cavolo nero",
+   "aliases": [
+    "kale",
+    "cavolo nero",
+    "cavalo nero",
+    "tuscan kale"
+   ],
+   "spacing": 45,
+   "seeds": "2-3",
+   "keep": "1",
+   "source": "Charles Dowding, checked against own bed (14 in 2 rows)"
+  },
+  {
+   "name": "Cooking spinach",
+   "aliases": [
+    "cooking spinach",
+    "perpetual spinach"
+   ],
+   "spacing": 25,
+   "seeds": "2-3",
+   "keep": "1",
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Chinese cabbage",
+   "aliases": [
+    "chinese cabbage",
+    "napa cabbage",
+    "napa"
+   ],
+   "spacing": 35,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Chicory / radicchio",
+   "aliases": [
+    "chicory",
+    "radicchio",
+    "sugarloaf",
+    "treviso"
+   ],
+   "spacing": 30,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Endive",
+   "aliases": [
+    "endive",
+    "escarole",
+    "frisee"
+   ],
+   "spacing": 30,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Lettuce (heads)",
+   "aliases": [
+    "lettuce"
+   ],
+   "spacing": 30,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Corn salad",
+   "aliases": [
+    "corn salad",
+    "lambs lettuce",
+    "lamb's lettuce"
+   ],
+   "spacing": 10,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Pak choi",
+   "aliases": [
+    "pak choi",
+    "bok choy"
+   ],
+   "spacing": 22,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Second early potatoes",
+   "aliases": [
+    "potato",
+    "potatoes",
+    "spuds"
+   ],
+   "spacing": 45,
+   "unit": "seed potatoes",
+   "sets": true,
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Carrots",
+   "aliases": [
+    "carrot",
+    "carrots"
+   ],
+   "spacing": 20,
+   "kind": "row",
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Maincrop carrots",
+   "aliases": [
+    "autumn king",
+    "maincrop carrots"
+   ],
+   "spacing": 30,
+   "kind": "row",
+   "source": "Charles Dowding"
+  },
+  {
+   "name": "Broad beans",
+   "aliases": [
+    "broad bean",
+    "broad beans"
+   ],
+   "spacing": 20,
+   "rowSpacing": 45,
+   "source": "RHS"
+  },
+  {
+   "name": "Garlic",
+   "aliases": [
+    "garlic"
+   ],
+   "spacing": 15,
+   "rowSpacing": 30,
+   "unit": "cloves",
+   "sets": true,
+   "source": "RHS"
+  },
+  {
+   "name": "Winter squash",
+   "aliases": [
+    "squash",
+    "crown prince",
+    "winter squash",
+    "pumpkin"
+   ],
+   "spacing": 150,
+   "source": "RHS"
+  },
+  {
+   "name": "Courgette",
+   "aliases": [
+    "courgette",
+    "courgettes"
+   ],
+   "spacing": 90,
+   "source": "RHS"
+  },
+  {
+   "name": "Dwarf French beans",
+   "aliases": [
+    "french bean",
+    "french beans",
+    "dwarf french beans",
+    "dwarf beans"
+   ],
+   "spacing": 15,
+   "rowSpacing": 45,
+   "source": "Suttons"
+  },
+  {
+   "name": "Climbing French beans",
+   "aliases": [
+    "climbing french beans",
+    "climbing beans",
+    "runner beans",
+    "runner bean"
+   ],
+   "spacing": 20,
+   "rowSpacing": 60,
+   "source": "estimate"
+  },
+  {
+   "name": "Purple sprouting broccoli",
+   "aliases": [
+    "purple sprouting",
+    "purple sprouting broccoli",
+    "psb",
+    "purple broccoli"
+   ],
+   "spacing": 60,
+   "source": "estimate"
+  },
+  {
+   "name": "Tomatoes (cordon)",
+   "aliases": [
+    "tomato",
+    "tomatoes",
+    "sungold"
+   ],
+   "spacing": 50,
+   "source": "estimate"
+  },
+  {
+   "name": "Chillies",
+   "aliases": [
+    "chilli",
+    "chillies",
+    "chili",
+    "chilies",
+    "chillis"
+   ],
+   "spacing": 45,
+   "source": "estimate"
+  },
+  {
+   "name": "Shallots",
+   "aliases": [
+    "shallot",
+    "shallots"
+   ],
+   "spacing": 20,
+   "unit": "sets",
+   "sets": true,
+   "source": "estimate"
+  },
+  {
+   "name": "Cucumber (climbing)",
+   "aliases": [
+    "cucumber",
+    "cucumbers"
+   ],
+   "spacing": 45,
+   "rows": 1,
+   "source": "estimate"
+  }
+ ]
+}
